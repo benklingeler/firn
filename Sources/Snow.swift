@@ -214,7 +214,9 @@ final class Snowfield {
         else { return nil }
         behavior.setValue("cursor", forKey: "name")
         behavior.setValue(false, forKey: "enabled")
-        behavior.setValue(-2 * strength, forKey: "stiffness")
+        // Pushed flakes keep their sideways speed, so the strength also sets how wide the wake
+        // below the cursor gets; radius and falloff did not narrow it in render tests.
+        behavior.setValue(-0.5 * strength, forKey: "stiffness")
         behavior.setValue(radius, forKey: "radius")
         // Without a falloff the force reaches every flake on screen and flings them all away.
         // ponytail: -290 measured to keep the push local (render test); not documented by Apple.
