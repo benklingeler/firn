@@ -32,6 +32,8 @@ The window edits `~/.config/snowfall/config.json`, which is created on first lau
 | `flakeImage` | Path to a PNG used instead of the drawn crystal |
 | `layers.far/mid/near` | Per depth: `shape` (`crystal` or `dot`), `size`, `sizeVariation`, `fallSpeed`, `speedVariation`, `flakesPerSecond` (per 1000 pt of width), `blur`, `opacity`, `tumble`, `windFactor` |
 
+The glow follows the wallpaper. It is recalculated within 2 seconds when the picture, its file or its scaling (fill, fit, stretch, centre) changes, and when you switch Spaces. Only compact spots that stand out from their surroundings glow, so a bright sky or a white background stays as it is. Tiled, video and time-of-day wallpapers are not supported.
+
 Snow pauses when the screen is locked, the displays sleep, or windows cover the whole desktop.
 
 The cursor effect uses a private Core Animation API (`CAEmitterBehavior`). If a macOS update removes it, the effect switches off and the snow keeps falling.

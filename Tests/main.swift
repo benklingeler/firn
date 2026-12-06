@@ -54,11 +54,11 @@ assert(Config.lists(awkward, Config.json(awkwardObject)))
 
 // Bloom: each white spot on dark grey glows in a picture of its own, around that spot only,
 // and grey alone does not glow.
-func picture(spots: [Int]) -> CGImage {
+func picture(spots: [Int], background: CGFloat = 0.5) -> CGImage {
     let ctx = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    ctx.setFillColor(CGColor(gray: 0.5, alpha: 1))
+    ctx.setFillColor(CGColor(gray: background, alpha: 1))
     ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
     ctx.setFillColor(CGColor(gray: 1, alpha: 1))
     for x in spots { ctx.fill(CGRect(x: x, y: 30, width: 4, height: 4)) }
@@ -79,5 +79,26 @@ assert(alpha(lit[0], 12, 32) > 0 && alpha(lit[0], 12, 32) < alpha(lit[0], 8, 32)
 let shared = glows([6, 30, 54], groups: 2)
 assert(shared.count == 2 && alpha(shared[0], 8, 32) > 100 && alpha(shared[0], 56, 32) > 100)
 assert(glows([], groups: 6).isEmpty)
+
+// Other wallpapers: a bright sky or a white page does not stand out from itself, and a wide
+// white band is not compact, so none of them glows.
+func lights(_ spots: [Int], on background: CGFloat) -> Int {
+    Bloom.glows(of: picture(spots: spots, background: background), threshold: 0.8, radius: 0.5, intensity: 1, groups: 6).count
+}
+assert(lights([], on: 0.9) == 0)
+assert(lights([], on: 1) == 0)
+assert(lights([10, 14, 18, 22, 26, 30, 34], on: 0.2) == 0)
+assert(lights([30], on: 0.2) == 1)
+
+// Wallpaper placement for each scaling of System Settings: a 4K picture on a 1470 x 956 screen.
+let (photo, display) = (CGSize(width: 3840, height: 2160), CGSize(width: 1470, height: 956))
+func placed(_ scaling: Bloom.Scaling) -> [Int] {
+    let f = Bloom.frame(of: photo, on: display, scaling, pixelsPerPoint: 2)
+    return [f.minX, f.minY, f.width, f.height].map { Int($0.rounded()) }
+}
+assert(placed(.fill) == [-115, 0, 1700, 956])
+assert(placed(.fit) == [0, 65, 1470, 827])
+assert(placed(.stretch) == [0, 0, 1470, 956])
+assert(placed(.center) == [-225, -62, 1920, 1080])
 
 print("config check ok")

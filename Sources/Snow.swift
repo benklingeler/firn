@@ -88,12 +88,27 @@ final class Snowfield {
         view.layer!.addSublayer(glow)
     }
 
-    /// Redraws the glow when the wallpaper or the bloom settings changed.
-    // ponytail: assumes the wallpaper fills the screen (the macOS default); "fit" or "center"
-    // would misplace the glow. Read desktopImageOptions(for:) if that is needed.
+    /// How System Settings scales this screen's wallpaper; "fill" when macOS does not say.
+    private var wallpaperScaling: Bloom.Scaling {
+        let options = NSWorkspace.shared.desktopImageOptions(for: screen) ?? [:]
+        let clips = (options[.allowClipping] as? NSNumber)?.boolValue ?? true
+        switch (options[.imageScaling] as? NSNumber).flatMap({ NSImageScaling(rawValue: $0.uintValue) }) {
+        case .scaleAxesIndependently: return .stretch
+        case .scaleNone: return .center
+        default: return clips ? .fill : .fit
+        }
+    }
+
+    /// Redraws the glow when the wallpaper (another file, the same file rewritten, another
+    /// scaling) or the bloom settings changed.
+    // ponytail: reads the wallpaper file macOS reports. Tiled, video and time-of-day wallpapers
+    // do not match that file; capturing the desktop would, at the price of the Screen
+    // Recording permission.
     func updateGlow() {
         let url = bloom.strength > 0 ? NSWorkspace.shared.desktopImageURL(for: screen) : nil
-        let key = "\(url?.path ?? "") \(bloom)"
+        let written = try? url?.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        let scaling = wallpaperScaling
+        let key = "\(url?.path ?? "") \(written?.timeIntervalSince1970 ?? 0) \(scaling) \(bloom)"
         guard key != glowKey else { return }
         glowKey = key
         let wallpaper = url.flatMap { NSImage(contentsOf: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
@@ -101,8 +116,9 @@ final class Snowfield {
         tint.sublayers?.forEach { $0.removeFromSuperlayer() }
         tint.opacity = Float(min(max(bloom.tint, 0), 1))
         guard let wallpaper else { return }
-        let pointsPerPixel = max(Double(glow.bounds.width) / Double(wallpaper.width),
-                                 Double(glow.bounds.height) / Double(wallpaper.height))
+        let frame = Bloom.frame(of: CGSize(width: wallpaper.width, height: wallpaper.height), on: glow.bounds.size,
+                                scaling, pixelsPerPoint: Double(screen.backingScaleFactor))
+        let pointsPerPixel = Double(frame.width) / Double(wallpaper.width)
         // ponytail: 6 groups of lights, each one layer on its own rhythm. More groups make
         // neighbouring lights more independent at one more full-screen layer each.
         let radius = bloom.radius / pointsPerPixel
@@ -117,12 +133,10 @@ final class Snowfield {
             : []
         for (index, image) in glows.enumerated() {
             let layer = CALayer()
-            layer.frame = glow.bounds
-            layer.contentsGravity = .resizeAspectFill
+            layer.frame = frame
             layer.contents = image
             let tinted = CALayer()
-            tinted.frame = tint.bounds
-            tinted.contentsGravity = .resizeAspectFill
+            tinted.frame = frame
             tinted.contents = index < spills.count ? spills[index] : nil
             tint.addSublayer(tinted)
             if bloom.flicker > 0 {
