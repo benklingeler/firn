@@ -52,6 +52,7 @@ struct Config: Codable, Equatable {
     var bloomThreshold = 0.8     // 0...1, how bright a pixel must be to count as a light
     var bloomRadius = 12.0       // points; the outer halo is four times as wide
     var bloomFlicker = 0.6       // 0...1, how far each light dims on its own rhythm, 0 = steady
+    var bloomTint = 0.5          // 0...1, how much the lights colour the flakes passing them
     var placement = "desktop"    // "desktop" (behind windows) or "above" (over everything)
     var pauseInLowPowerMode = true
     var respectReduceMotion = true

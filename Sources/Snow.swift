@@ -57,7 +57,8 @@ final class Snowfield {
     let window: NSWindow
     private let screen: NSScreen
     private let glow = CALayer()
-    private var bloom = (strength: 0.0, threshold: 0.0, radius: 0.0, flicker: 0.0)
+    private let tint = CALayer()
+    private var bloom = (strength: 0.0, threshold: 0.0, radius: 0.0, flicker: 0.0, tint: 0.0)
     private var glowKey = ""
     private let container = CALayer()
     private var motion: [(layer: CAEmitterLayer, cells: [String], fall: Double, windFactor: Double)] = []
@@ -76,10 +77,15 @@ final class Snowfield {
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
         view.wantsLayer = true
         window.contentView = view
-        glow.frame = view.bounds
-        view.layer!.addSublayer(glow)
+        // Snow, then the glow's colours drawn only where a flake is ("source atop": the window is
+        // transparent, so the flakes are all there is below), then the glow itself on top.
         container.frame = view.bounds
         view.layer!.addSublayer(container)
+        tint.frame = view.bounds
+        tint.compositingFilter = CIFilter(name: "CISourceAtopCompositing")
+        view.layer!.addSublayer(tint)
+        glow.frame = view.bounds
+        view.layer!.addSublayer(glow)
     }
 
     /// Redraws the glow when the wallpaper or the bloom settings changed.
@@ -92,17 +98,33 @@ final class Snowfield {
         glowKey = key
         let wallpaper = url.flatMap { NSImage(contentsOf: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
         glow.sublayers?.forEach { $0.removeFromSuperlayer() }
+        tint.sublayers?.forEach { $0.removeFromSuperlayer() }
+        tint.opacity = Float(min(max(bloom.tint, 0), 1))
         guard let wallpaper else { return }
         let pointsPerPixel = max(Double(glow.bounds.width) / Double(wallpaper.width),
                                  Double(glow.bounds.height) / Double(wallpaper.height))
         // ponytail: 6 groups of lights, each one layer on its own rhythm. More groups make
         // neighbouring lights more independent at one more full-screen layer each.
-        for image in Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: bloom.radius / pointsPerPixel,
-                                 intensity: bloom.strength, groups: 6) {
+        let radius = bloom.radius / pointsPerPixel
+        let glows = Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius,
+                                intensity: bloom.strength, groups: 6)
+        // The lights colour flakes well beyond their halo, so the tint uses a wider, stronger spill.
+        // ponytail: 4x radius and 8x intensity, tuned on renders of a night wallpaper; the lights
+        // group the same way, so spill and glow pair up by index and flicker together.
+        let spills = bloom.tint > 0
+            ? Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius * 4,
+                          intensity: bloom.strength * 8, groups: 6)
+            : []
+        for (index, image) in glows.enumerated() {
             let layer = CALayer()
             layer.frame = glow.bounds
             layer.contentsGravity = .resizeAspectFill
             layer.contents = image
+            let tinted = CALayer()
+            tinted.frame = tint.bounds
+            tinted.contentsGravity = .resizeAspectFill
+            tinted.contents = index < spills.count ? spills[index] : nil
+            tint.addSublayer(tinted)
             if bloom.flicker > 0 {
                 // Runs in the render server like the snow, so the app stays idle.
                 let levels = (0..<8).map { _ in 1 - min(1, bloom.flicker) * Double.random(in: 0...1) }
@@ -112,6 +134,7 @@ final class Snowfield {
                 flicker.duration = Double.random(in: 7...13)
                 flicker.repeatCount = .infinity
                 layer.add(flicker, forKey: "flicker")
+                tinted.add(flicker, forKey: "flicker")
             }
             glow.addSublayer(layer)
         }
@@ -123,7 +146,7 @@ final class Snowfield {
             // Just under the desktop icons, so it also covers wallpaper apps.
             : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)
 
-        bloom = (config.bloom, config.bloomThreshold, config.bloomRadius, config.bloomFlicker)
+        bloom = (config.bloom, config.bloomThreshold, config.bloomRadius, config.bloomFlicker, config.bloomTint)
         updateGlow()
 
         container.sublayers?.forEach { $0.removeFromSuperlayer() }

@@ -50,6 +50,7 @@ struct SettingsView: View {
                            help: "How bright a spot must be to count as a light")
                     slider("Radius", $model.config.bloomRadius, 2...40, digits: 0)
                     slider("Flicker", $model.config.bloomFlicker, 0...1)
+                    slider("Colours flakes", $model.config.bloomTint, 0...1)
                 }
                 Section("Pause") {
                     Toggle("In Low Power Mode", isOn: $model.config.pauseInLowPowerMode)

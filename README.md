@@ -26,6 +26,7 @@ The window edits `~/.config/snowfall/config.json`, which is created on first lau
 | `cursorStrength`, `cursorRadius` | How hard and how far flakes swerve away from the cursor; strength 0 = off |
 | `bloom`, `bloomThreshold`, `bloomRadius` | Glow around the wallpaper's light sources: strength (0 = off), how bright a pixel must be to count as a light (0 to 1), glow radius in points |
 | `bloomFlicker` | How far the glow of each light dims and returns on its own rhythm (0 to 1); 0 = steady |
+| `bloomTint` | How much the lights colour the flakes passing them (0 to 1); 0 = off |
 | `placement` | `desktop` (behind windows) or `above` (over everything) |
 | `pauseInLowPowerMode`, `respectReduceMotion` | Stop snowing in those system states |
 | `flakeImage` | Path to a PNG used instead of the drawn crystal |
