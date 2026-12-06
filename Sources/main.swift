@@ -31,7 +31,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         distributed.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.updateRunning() }
 
         // ponytail: polls the file's date every 2 s; a file watcher would miss editors that save by renaming.
-        let poll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.reloadConfigIfChanged() }
+        // The same poll notices a new wallpaper, which macOS does not announce.
+        let poll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            self?.reloadConfigIfChanged()
+            self?.fields.forEach { $0.updateGlow() }
+        }
         poll.tolerance = 1
         scheduleGust()
 

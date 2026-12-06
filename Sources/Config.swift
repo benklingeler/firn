@@ -48,6 +48,9 @@ struct Config: Codable, Equatable {
     var randomness = 1.0         // 0 = exact values, 2 = twice the random spread
     var cursorStrength = 1.0     // how hard flakes swerve away from the cursor, 0 = off
     var cursorRadius = 90.0      // points
+    var bloom = 0.8              // glow around the wallpaper's light sources, 0 = off
+    var bloomThreshold = 0.8     // 0...1, how bright a pixel must be to count as a light
+    var bloomRadius = 12.0       // points; the outer halo is four times as wide
     var placement = "desktop"    // "desktop" (behind windows) or "above" (over everything)
     var pauseInLowPowerMode = true
     var respectReduceMotion = true

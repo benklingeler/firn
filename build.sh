@@ -7,7 +7,7 @@ flags=(-swift-version 5 -target arm64-apple-macos14)
 app=build/Snowfall.app
 mkdir -p "$app/Contents/MacOS"
 
-swiftc "${flags[@]}" Sources/Config.swift Tests/main.swift -o build/config-check
+swiftc "${flags[@]}" Sources/Config.swift Sources/Bloom.swift Tests/main.swift -o build/config-check
 build/config-check
 
 cp Info.plist "$app/Contents/Info.plist"

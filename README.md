@@ -22,6 +22,7 @@ Builds `build/Snowfall.app`, copies it to `~/Applications` and starts it. `./bui
 | `depthSteps` | Extra depth planes between far/mid and mid/near, each blended and randomized |
 | `randomness` | Random spread of size, blur, speed and opacity per plane; 0 = exact values |
 | `cursorStrength`, `cursorRadius` | How hard and how far flakes swerve away from the cursor; strength 0 = off |
+| `bloom`, `bloomThreshold`, `bloomRadius` | Glow around the wallpaper's light sources: strength (0 = off), how bright a pixel must be to count as a light (0 to 1), glow radius in points |
 | `placement` | `desktop` (behind windows) or `above` (over everything) |
 | `pauseInLowPowerMode`, `respectReduceMotion` | Stop snowing in those system states |
 | `flakeImage` | Path to a PNG used instead of the drawn crystal |

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // Partial file: missing keys and partial layers fall back to defaults.
@@ -37,5 +38,28 @@ assert(written.contains("0.3") && !written.contains("0.29") && written.contains(
 // Tint parsing.
 assert(Config.rgb("#FF8000") == (1, 128.0 / 255, 0))
 assert(Config.rgb("garbage") == (1, 1, 1))
+
+// Bloom: a white spot on dark grey glows around the spot only, and grey alone does not glow.
+func picture(spot: Bool) -> CGImage {
+    let ctx = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.setFillColor(CGColor(gray: 0.5, alpha: 1))
+    ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+    if spot {
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.fill(CGRect(x: 30, y: 30, width: 4, height: 4))
+    }
+    return ctx.makeImage()!
+}
+func alpha(_ image: CGImage, _ x: Int, _ y: Int) -> UInt8 {
+    CFDataGetBytePtr(image.dataProvider!.data)![y * image.bytesPerRow + x * 4 + 3]
+}
+let lit = Bloom.glow(of: picture(spot: true), threshold: 0.8, radius: 1, intensity: 1)!
+assert(alpha(lit, 32, 32) > 100)
+assert(alpha(lit, 38, 32) > 0 && alpha(lit, 38, 32) < alpha(lit, 32, 32))
+assert(alpha(lit, 2, 2) == 0)
+let dark = Bloom.glow(of: picture(spot: false), threshold: 0.8, radius: 1, intensity: 1)!
+assert((0..<64).allSatisfy { alpha(dark, $0, $0) == 0 })
 
 print("config check ok")

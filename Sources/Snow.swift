@@ -3,8 +3,6 @@ import CoreImage
 import QuartzCore
 
 enum Flakes {
-    private static let ciContext = CIContext(options: [.useSoftwareRenderer: true, .cacheIntermediates: false])
-
     /// Draws one white flake once; blur is baked in so rendering costs nothing per frame.
     static func image(shape: String, diameter: Double, blur: Double, scale: Double, custom: CGImage?) -> CGImage? {
         let pad = ceil(3 * blur * scale) + 2
@@ -49,14 +47,18 @@ enum Flakes {
         guard let sharp = ctx.makeImage() else { return nil }
         guard blur > 0 else { return sharp }
         let input = CIImage(cgImage: sharp)
-        return ciContext.createCGImage(input.applyingGaussianBlur(sigma: blur * scale), from: input.extent)
+        return softwareCI.createCGImage(input.applyingGaussianBlur(sigma: blur * scale), from: input.extent)
     }
 }
 
-/// One transparent, click-through window per display with one emitter per depth layer.
+/// One transparent, click-through window per display with one emitter per depth layer,
+/// over a glow drawn from the wallpaper's light sources.
 final class Snowfield {
     let window: NSWindow
     private let screen: NSScreen
+    private let glow = CALayer()
+    private var bloom = (strength: 0.0, threshold: 0.0, radius: 0.0)
+    private var glowKey = ""
     private let container = CALayer()
     private var motion: [(layer: CAEmitterLayer, cells: [String], fall: Double, windFactor: Double)] = []
     private(set) var running = true
@@ -74,8 +76,28 @@ final class Snowfield {
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
         view.wantsLayer = true
         window.contentView = view
+        glow.frame = view.bounds
+        glow.contentsGravity = .resizeAspectFill
+        view.layer!.addSublayer(glow)
         container.frame = view.bounds
         view.layer!.addSublayer(container)
+    }
+
+    /// Redraws the glow when the wallpaper or the bloom settings changed.
+    // ponytail: assumes the wallpaper fills the screen (the macOS default); "fit" or "center"
+    // would misplace the glow. Read desktopImageOptions(for:) if that is needed.
+    func updateGlow() {
+        let url = bloom.strength > 0 ? NSWorkspace.shared.desktopImageURL(for: screen) : nil
+        let key = "\(url?.path ?? "") \(bloom)"
+        guard key != glowKey else { return }
+        glowKey = key
+        let wallpaper = url.flatMap { NSImage(contentsOf: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
+        glow.contents = wallpaper.flatMap { image in
+            let pointsPerPixel = max(Double(glow.bounds.width) / Double(image.width),
+                                     Double(glow.bounds.height) / Double(image.height))
+            return Bloom.glow(of: image, threshold: bloom.threshold, radius: bloom.radius / pointsPerPixel,
+                              intensity: bloom.strength)
+        }
     }
 
     func apply(_ config: Config) {
@@ -83,6 +105,9 @@ final class Snowfield {
             ? .screenSaver
             // Just under the desktop icons, so it also covers wallpaper apps.
             : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)
+
+        bloom = (config.bloom, config.bloomThreshold, config.bloomRadius)
+        updateGlow()
 
         container.sublayers?.forEach { $0.removeFromSuperlayer() }
         motion = []
@@ -172,7 +197,7 @@ final class Snowfield {
         else { return nil }
         behavior.setValue("cursor", forKey: "name")
         behavior.setValue(false, forKey: "enabled")
-        behavior.setValue(-20 * strength, forKey: "stiffness")
+        behavior.setValue(-2 * strength, forKey: "stiffness")
         behavior.setValue(radius, forKey: "radius")
         // Without a falloff the force reaches every flake on screen and flings them all away.
         // ponytail: -290 measured to keep the push local (render test); not documented by Apple.
