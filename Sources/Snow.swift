@@ -57,7 +57,7 @@ final class Snowfield {
     let window: NSWindow
     private let screen: NSScreen
     private let glow = CALayer()
-    private var bloom = (strength: 0.0, threshold: 0.0, radius: 0.0)
+    private var bloom = (strength: 0.0, threshold: 0.0, radius: 0.0, flicker: 0.0)
     private var glowKey = ""
     private let container = CALayer()
     private var motion: [(layer: CAEmitterLayer, cells: [String], fall: Double, windFactor: Double)] = []
@@ -77,7 +77,6 @@ final class Snowfield {
         view.wantsLayer = true
         window.contentView = view
         glow.frame = view.bounds
-        glow.contentsGravity = .resizeAspectFill
         view.layer!.addSublayer(glow)
         container.frame = view.bounds
         view.layer!.addSublayer(container)
@@ -92,11 +91,29 @@ final class Snowfield {
         guard key != glowKey else { return }
         glowKey = key
         let wallpaper = url.flatMap { NSImage(contentsOf: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
-        glow.contents = wallpaper.flatMap { image in
-            let pointsPerPixel = max(Double(glow.bounds.width) / Double(image.width),
-                                     Double(glow.bounds.height) / Double(image.height))
-            return Bloom.glow(of: image, threshold: bloom.threshold, radius: bloom.radius / pointsPerPixel,
-                              intensity: bloom.strength)
+        glow.sublayers?.forEach { $0.removeFromSuperlayer() }
+        guard let wallpaper else { return }
+        let pointsPerPixel = max(Double(glow.bounds.width) / Double(wallpaper.width),
+                                 Double(glow.bounds.height) / Double(wallpaper.height))
+        // ponytail: 6 groups of lights, each one layer on its own rhythm. More groups make
+        // neighbouring lights more independent at one more full-screen layer each.
+        for image in Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: bloom.radius / pointsPerPixel,
+                                 intensity: bloom.strength, groups: 6) {
+            let layer = CALayer()
+            layer.frame = glow.bounds
+            layer.contentsGravity = .resizeAspectFill
+            layer.contents = image
+            if bloom.flicker > 0 {
+                // Runs in the render server like the snow, so the app stays idle.
+                let levels = (0..<8).map { _ in 1 - min(1, bloom.flicker) * Double.random(in: 0...1) }
+                let flicker = CAKeyframeAnimation(keyPath: "opacity")
+                flicker.values = levels + [levels[0]]
+                flicker.calculationMode = .cubic
+                flicker.duration = Double.random(in: 7...13)
+                flicker.repeatCount = .infinity
+                layer.add(flicker, forKey: "flicker")
+            }
+            glow.addSublayer(layer)
         }
     }
 
@@ -106,7 +123,7 @@ final class Snowfield {
             // Just under the desktop icons, so it also covers wallpaper apps.
             : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)
 
-        bloom = (config.bloom, config.bloomThreshold, config.bloomRadius)
+        bloom = (config.bloom, config.bloomThreshold, config.bloomRadius, config.bloomFlicker)
         updateGlow()
 
         container.sublayers?.forEach { $0.removeFromSuperlayer() }
@@ -252,16 +269,18 @@ final class Snowfield {
         running = run
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if run {
-            let pausedAt = container.timeOffset
-            container.speed = 1
-            container.timeOffset = 0
-            container.beginTime = 0
-            container.beginTime = container.convertTime(CACurrentMediaTime(), from: nil) - pausedAt
-        } else {
-            let now = container.convertTime(CACurrentMediaTime(), from: nil)
-            container.speed = 0
-            container.timeOffset = now
+        for layer in [glow, container] {
+            if run {
+                let pausedAt = layer.timeOffset
+                layer.speed = 1
+                layer.timeOffset = 0
+                layer.beginTime = 0
+                layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedAt
+            } else {
+                let now = layer.convertTime(CACurrentMediaTime(), from: nil)
+                layer.speed = 0
+                layer.timeOffset = now
+            }
         }
         CATransaction.commit()
     }

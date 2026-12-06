@@ -51,6 +51,7 @@ struct Config: Codable, Equatable {
     var bloom = 0.8              // glow around the wallpaper's light sources, 0 = off
     var bloomThreshold = 0.8     // 0...1, how bright a pixel must be to count as a light
     var bloomRadius = 12.0       // points; the outer halo is four times as wide
+    var bloomFlicker = 0.6       // 0...1, how far each light dims on its own rhythm, 0 = steady
     var placement = "desktop"    // "desktop" (behind windows) or "above" (over everything)
     var pauseInLowPowerMode = true
     var respectReduceMotion = true
