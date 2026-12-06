@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firn Brand Sheet</title>
+<style>
+  /* One world, the night the snow falls in: a single left-aligned column, visuals on night or snow tiles. */
+  :root {
+    color-scheme: dark;
+    --night: #0D1730;
+    --dusk: #1B2748;
+    --snow: #E8F0FF;
+    --frost: #9FB0D6;
+    --lamplight: #FFB454;
+    --ember: #CC7408;
+    --text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--night); color: var(--snow); font: 17px/1.55 var(--text); }
+  main { max-width: 880px; margin: 0 auto; padding: 72px 24px 96px; display: flex; flex-direction: column; gap: 88px; }
+  section { display: flex; flex-direction: column; gap: 24px; }
+  h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+  p { margin: 0; max-width: 62ch; }
+  .quiet { color: var(--frost); }
+  code { font: 14px var(--mono); color: var(--frost); }
+  img { max-width: 100%; display: block; }
+  svg { display: block; }
+  .mark { fill: none; stroke: currentColor; stroke-linecap: round; }
+
+  .hero { flex-direction: row; align-items: center; gap: 40px; flex-wrap: wrap; }
+  .hero img { width: 200px; margin: -20px; }
+  .hero .wordmark { height: 84px; }
+  .hero p { margin-top: 20px; font-size: 21px; color: var(--frost); }
+
+  .split { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 48px; align-items: center; }
+  .split > svg { width: 100%; }
+  .notes { display: flex; flex-direction: column; gap: 16px; }
+  .pair { display: flex; align-items: center; gap: 20px; }
+  .pair svg { width: 56px; flex: none; }
+
+  .tile { border-radius: 16px; padding: 40px; }
+  .tile.snow { background: var(--snow); color: var(--night); }
+  .tile.dusk { background: var(--dusk); }
+  .lockups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .lockup { display: flex; align-items: center; gap: 18px; }
+  .lockup svg:first-child { height: 78px; }
+  .lockup svg:last-child { height: 40px; }
+
+  .sizes { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .sizes figcaption { font: 13px var(--mono); color: var(--frost); }
+
+  .bars { display: flex; flex-direction: column; gap: 12px; }
+  .bar { display: flex; height: 26px; align-items: center; justify-content: flex-end; gap: 22px; padding: 0 12px; border-radius: 7px; font-size: 13px; }
+  .bar svg { width: 18px; }
+  .bar.light { background: #E9EBF0; color: #1D1D1F; }
+  .bar.dark { background: #1E2230; color: #F5F5F7; }
+  .bar .paused { opacity: 0.35; }
+
+  .palette { display: flex; height: 132px; border-radius: 16px; overflow: hidden; outline: 1px solid var(--dusk); }
+  .palette div:nth-child(1) { flex: 62; background: var(--night); }
+  .palette div:nth-child(2) { flex: 30; background: var(--snow); }
+  .palette div:nth-child(3) { flex: 8; background: var(--lamplight); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 10px 16px 10px 0; border-top: 1px solid var(--dusk); vertical-align: top; font-weight: 400; }
+  th { color: var(--frost); font-size: 14px; border-top: 0; }
+  .chip { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 10px; vertical-align: -2px; outline: 1px solid rgba(232, 240, 255, 0.25); }
+
+  .specimen { font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+
+  @media (max-width: 640px) {
+    main { padding-top: 40px; gap: 64px; }
+    .split, .lockups { grid-template-columns: minmax(0, 1fr); }
+    .split > svg { max-width: 240px; }
+    .tile { padding: 28px; }
+    .hero .wordmark { height: 60px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="-112 -112 224 224">
+    <g class="mark" stroke-width="13"><path d="M0 0V-100M0-40L31.18-58M0-70L17.32-80M0 0L86.6-50M34.64-20L65.82-2M60.62-35L77.94-25M0 0L86.6 50M34.64 20V56M60.62 35V55M0 0V100M0 40L-31.18 58M0 70L-17.32 80M0 0L-86.6 50M-34.64 20L-65.82 2M-60.62 35L-77.94 25M0 0L-86.6-50M-34.64-20V-56M-60.62-35V-55"/></g>
+  </symbol>
+  <symbol id="mark-small" viewBox="-112 -112 224 224">
+    <g class="mark" stroke-width="19"><path d="M0 0V-100M0-56L31.18-74M0 0L86.6-50M48.5-28L79.67-10M0 0L86.6 50M48.5 28V64M0 0V100M0 56L-31.18 74M0 0L-86.6 50M-48.5 28L-79.67 10M0 0L-86.6-50M-48.5-28V-64"/></g>
+  </symbol>
+  <symbol id="wordmark" viewBox="-2 -6 252 114">
+    <g fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 0V100M7 0H58M7 48H46M86 36V100M120 36V100M120 62C120 46 132 35 151 36M184 36V100M184 64C184 46 197 35 213 35C229 35 241 46 241 64V100"/>
+    </g>
+    <circle class="lamp" cx="86" cy="5" r="9"/>
+  </symbol>
+</svg>
+
+<main>
+  <section class="hero">
+    <img src="icon.png" alt="Firn app icon: a snow crystal on a night-blue tile, lit by a lamp">
+    <div>
+      <svg class="wordmark" viewBox="0 0 252 114" role="img" aria-label="Firn" style="fill: var(--lamplight)"><use href="#wordmark"/></svg>
+      <p>Snow on your desktop, lit by your wallpaper.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The name</h2>
+    <p>Firn is snow that has outlasted its winter: the grainy layer on a glacier, between fresh snow and ice. The app keeps snow on the desktop the same way, long after it fell.</p>
+    <p class="quiet">Written Firn, with a capital F, in every language. The app, the menu bar item and the settings folder all carry this one name.</p>
+  </section>
+
+  <section>
+    <h2>The crystal</h2>
+    <div class="split">
+      <svg viewBox="0 0 224 224" role="img" aria-label="The Firn crystal"><use href="#mark"/></svg>
+      <div class="notes">
+        <p>Six arms, sixty degrees apart. Each arm carries its two branches on the right side only, so every arm is an F and the crystal turns like a pinwheel. A branch runs parallel to the next arm.</p>
+        <p>The stroke is 13% of the radius, with round ends. One colour, always.</p>
+        <div class="pair">
+          <svg viewBox="0 0 224 224" aria-hidden="true"><use href="#mark-small"/></svg>
+          <p class="quiet">Under 128 px the crystal keeps one branch per arm and a stroke of 19%. This is the menu bar icon.</p>
+        </div>
+        <p class="quiet">Never mirror it: the F would read backwards.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Crystal and wordmark</h2>
+    <p>The wordmark is drawn with the stroke of the crystal, not typed. The dot on the i is the lamp, the only place the wordmark takes colour. Side by side, the crystal stands twice as tall as the wordmark, which makes their strokes equal.</p>
+    <div class="lockups">
+      <div class="tile dusk lockup" style="fill: var(--lamplight)">
+        <svg viewBox="0 0 224 224" aria-hidden="true"><use href="#mark"/></svg>
+        <svg viewBox="0 0 252 114" role="img" aria-label="Firn"><use href="#wordmark"/></svg>
+      </div>
+      <div class="tile snow lockup" style="fill: var(--ember)">
+        <svg viewBox="0 0 224 224" aria-hidden="true"><use href="#mark"/></svg>
+        <svg viewBox="0 0 252 114" role="img" aria-label="Firn"><use href="#wordmark"/></svg>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The app icon</h2>
+    <p>A night-blue tile, two lamps and the crystal, which takes the colour of the lamp where it passes it. That is what the app does to your wallpaper, in one picture.</p>
+    <div class="sizes tile dusk">
+      <figure><img src="icon.png" width="256" height="256" alt=""><figcaption>256</figcaption></figure>
+      <figure><img src="icon.png" width="128" height="128" alt=""><figcaption>128</figcaption></figure>
+      <figure><img src="icon.png" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
+      <figure><img src="icon-small.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
+    </div>
+    <p class="quiet">The icon is drawn in code (<code>brand/main.swift</code>) on Apple's 1024 grid. Under 128 px it leaves out the far flakes and the second branch.</p>
+  </section>
+
+  <section>
+    <h2>In the menu bar</h2>
+    <div class="bars">
+      <div class="bar light"><svg class="paused" viewBox="0 0 224 224" aria-hidden="true"><use href="#mark-small"/></svg><svg viewBox="0 0 224 224" aria-hidden="true"><use href="#mark-small"/></svg><span>Sun 6 Dec 15:54</span></div>
+      <div class="bar dark"><svg class="paused" viewBox="0 0 224 224" aria-hidden="true"><use href="#mark-small"/></svg><svg viewBox="0 0 224 224" aria-hidden="true"><use href="#mark-small"/></svg><span>Sun 6 Dec 15:54</span></div>
+    </div>
+    <p class="quiet">A template image, 18 pt, coloured by the system. It dims while the snow is off or paused.</p>
+  </section>
+
+  <section>
+    <h2>Colour</h2>
+    <div class="palette" role="img" aria-label="Night takes most of the space, Snow about a third, Lamplight a sliver"><div></div><div></div><div></div></div>
+    <p>Night carries the brand, Snow sits on it, and Lamplight is the one accent: the dot on the i and the lamps of the icon. Use them in about these proportions.</p>
+    <table>
+      <thead><tr><th>Colour</th><th>Hex</th><th>Used for</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip" style="background: var(--night)"></span>Night</td><td><code>#0D1730</code></td><td>Backgrounds, the icon tile, text on Snow</td></tr>
+        <tr><td><span class="chip" style="background: var(--snow)"></span>Snow</td><td><code>#E8F0FF</code></td><td>The crystal, text on Night, the default flake colour</td></tr>
+        <tr><td><span class="chip" style="background: var(--lamplight)"></span>Lamplight</td><td><code>#FFB454</code></td><td>The accent, on Night</td></tr>
+        <tr><td><span class="chip" style="background: var(--ember)"></span>Ember</td><td><code>#CC7408</code></td><td>Lamplight on light backgrounds and under white text: the controls in Settings</td></tr>
+        <tr><td><span class="chip" style="background: var(--dusk)"></span>Dusk</td><td><code>#1B2748</code></td><td>Raised surfaces and rules on Night</td></tr>
+        <tr><td><span class="chip" style="background: var(--frost)"></span>Frost</td><td><code>#9FB0D6</code></td><td>Secondary text on Night</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Type</h2>
+    <div class="specimen">Snow on your desktop.</div>
+    <p>Firn is a Mac app and speaks in the Mac's own typeface: the system font, SF Pro, semibold for titles and regular for everything else. No second typeface. Numbers in tables use the monospaced system font.</p>
+  </section>
+
+  <section>
+    <h2>Voice</h2>
+    <p>Quiet, plain and short. Firn names a setting by what you see, says what is happening in a few words, and leaves the weather jokes out.</p>
+    <table>
+      <thead><tr><th>Firn says</th><th>Firn does not say</th></tr></thead>
+      <tbody>
+        <tr><td>Paused in Low Power Mode</td><td class="quiet">Brr! Your snow is taking a little break</td></tr>
+        <tr><td>Amount, from Light to Heavy</td><td class="quiet">Particle density multiplier</td></tr>
+        <tr><td>Behind windows</td><td class="quiet">Desktop-level window placement</td></tr>
+        <tr><td>Snow on your desktop, lit by your wallpaper.</td><td class="quiet">The ultimate winter experience for your Mac!</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>

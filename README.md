@@ -1,18 +1,24 @@
-# Snowfall
+<img src="brand/icon.png" width="128" alt="Firn app icon">
 
-Snow falling on the macOS desktop, between the wallpaper and the desktop icons. Menu bar app, no Dock icon.
+# Firn
+
+Snow on your desktop, lit by your wallpaper. It falls between the wallpaper and the desktop icons, and the wallpaper's lights glow and colour the flakes that pass them. Menu bar app, no Dock icon.
 
 ```bash
 ./build.sh install
 ```
 
-Builds `build/Snowfall.app`, copies it to `~/Applications` and starts it. `./build.sh` alone only builds.
+Builds `build/Firn.app`, copies it to `~/Applications` and starts it. `./build.sh` alone only builds. The first launch opens Settings; after that Firn lives in the menu bar, and opening the app again brings Settings back.
+
+## Brand
+
+`brand/index.html` is the brand sheet: name, crystal, wordmark, app icon, colours, type and voice. The icon and the crystal are drawn in code (`brand/main.swift`, `Sources/Brand.swift`); the build writes the icon into the app and refreshes `brand/icon.png` and the SVGs of the crystal.
 
 ## Config
 
 **Settings…** in the menu bar menu opens a window with a few controls that describe the look (amount, flake size, gusts from calm to stormy, glow and so on); changes apply as soon as the control rests. Some controls set several values of the config file at once: Gusts sets strength and frequency, Cursor push strength and reach, Glow brightness and flake colouring, Flakes the shapes of all layers. **Reset to Defaults…** under General puts every setting back and keeps your presets.
 
-Every single value is in `~/.config/snowfall/config.json`, which is created on first launch and reloads within 2 seconds of saving by hand. The app keeps the file complete: missing keys are added with the defaults from `Sources/Config.swift`, unknown keys are removed.
+Every single value is in `~/.config/firn/config.json`, which is created on first launch and reloads within 2 seconds of saving by hand. The app keeps the file complete: missing keys are added with the defaults from `Sources/Config.swift`, unknown keys are removed.
 
 | Key | Meaning |
 |---|---|

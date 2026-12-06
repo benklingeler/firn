@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -6 252 114" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+  <title>Firn</title>
+  <path d="M7 0V100M7 0H58M7 48H46"/>
+  <path d="M86 36V100"/>
+  <circle cx="86" cy="5" r="9" fill="#FFB454" stroke="none"/>
+  <path d="M120 36V100M120 62C120 46 132 35 151 36"/>
+  <path d="M184 36V100M184 64C184 46 197 35 213 35C229 35 241 46 241 64V100"/>
+</svg>
