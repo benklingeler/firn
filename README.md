@@ -4,6 +4,20 @@
 
 Snow on your desktop, lit by your wallpaper. It falls between the wallpaper and the desktop icons, and the wallpaper's lights glow and colour the flakes that pass them. Menu bar app, no Dock icon.
 
+![Snow falling over a hillside at night while the moon, the cabin windows and the lamps glow](docs/media/firn.gif)
+
+The picture is rendered by `demo/main.swift`: Firn's own snow window over a drawn scene. [Full video](docs/media/firn.mp4).
+
+## Install
+
+```bash
+brew install benklingeler/tap/firn
+```
+
+Homebrew builds Firn on your Mac, which takes Apple silicon, macOS 14 or later and the Xcode Command Line Tools. `firn` starts it.
+
+From a checkout:
+
 ```bash
 ./build.sh install
 ```
@@ -15,6 +29,8 @@ Builds `build/Firn.app`, copies it to `~/Applications` and starts it. `./build.s
 `brand/index.html` is the brand sheet: name, crystal, wordmark, app icon, colours, type and voice. The icon and the crystal are drawn in code (`brand/main.swift`, `Sources/Brand.swift`); the build writes the icon into the app and refreshes `brand/icon.png` and the SVGs of the crystal.
 
 ## Config
+
+<img src="docs/media/settings.png" width="296" alt="Firn Settings window, Snow tab">
 
 **Settings…** in the menu bar menu opens a window with a few controls that describe the look (amount, flake size, gusts from calm to stormy, glow and so on); changes apply as soon as the control rests. Some controls set several values of the config file at once: Gusts sets strength and frequency, Cursor push strength and reach, Glow brightness and flake colouring, Flakes the shapes of all layers. **Reset to Defaults…** under General puts every setting back and keeps your presets.
 
@@ -37,6 +53,10 @@ Every single value is in `~/.config/firn/config.json`, which is created on first
 | `pauseInLowPowerMode`, `respectReduceMotion` | Stop snowing in those system states |
 | `flakeImage` | Path to a PNG used instead of the drawn crystal |
 | `layers.<name>` | Per layer: `shape` (`crystal` or `dot`), `size`, `sizeVariation`, `fallSpeed`, `speedVariation`, `flakesPerSecond` (per 1000 pt of width), `blur`, `opacity`, `tumble`, `windFactor` |
+
+`weather` set to `blizzard`:
+
+![The night scene in a blizzard](docs/media/blizzard.png)
 
 ### Layers
 
