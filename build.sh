@@ -21,7 +21,7 @@ build/config-check
 cp Info.plist "$app/Contents/Info.plist"
 # The version (CFBundleShortVersionString) is set by hand in Info.plist; the build number counts
 # the commits, so About shows which state of the code is running.
-plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD)" "$app/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD 2>/dev/null || echo 1)" "$app/Contents/Info.plist"
 swiftc "${flags[@]}" -O Sources/*.swift -o "$app/Contents/MacOS/Firn"
 codesign --force --sign - "$app"
 echo "built $app"
