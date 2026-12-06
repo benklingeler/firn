@@ -10,7 +10,9 @@ Builds `build/Snowfall.app`, copies it to `~/Applications` and starts it. `./bui
 
 ## Config
 
-`~/.config/snowfall/config.json` is created on first launch and reloads within 2 seconds of saving. Missing keys fall back to the defaults in `Sources/Config.swift`.
+**Settings…** in the menu bar menu opens a window with a control for every setting; changes apply as soon as the control rests.
+
+The window edits `~/.config/snowfall/config.json`, which is created on first launch and reloads within 2 seconds of saving by hand. The app keeps the file complete: missing keys are added with the defaults from `Sources/Config.swift`, unknown keys are removed.
 
 | Key | Meaning |
 |---|---|

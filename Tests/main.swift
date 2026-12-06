@@ -38,6 +38,19 @@ assert(written.contains("0.3") && !written.contains("0.29") && written.contains(
 // Tint parsing.
 assert(Config.rgb("#FF8000") == (1, 128.0 / 255, 0))
 assert(Config.rgb("garbage") == (1, 1, 1))
+assert(Config.hex(1, 128.0 / 255, 0) == "#FF8000" && Config.hex(2, -1, 0.5) == "#FF0080")
+
+// A file is complete only when it lists every setting and nothing else.
+let complete = try JSONEncoder().encode(Config())
+assert(Config.lists(Config(), complete))
+assert(!Config.lists(c, partial))
+assert(!Config.lists(Config(), #"{"unknown": 1}"#.data(using: .utf8)!))
+// What the app writes counts as complete, or it would rewrite the file forever.
+var awkward = Config()
+awkward.wind = 0.1 + 0.2
+awkward.density = 1.0 / 3
+let awkwardObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(awkward)) as! [String: Any]
+assert(Config.lists(awkward, Config.json(awkwardObject)))
 
 // Bloom: each white spot on dark grey glows in a picture of its own, around that spot only,
 // and grey alone does not glow.

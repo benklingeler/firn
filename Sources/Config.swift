@@ -80,6 +80,7 @@ struct Config: Codable, Equatable {
     }
 
     static let layerOrder = ["far", "mid", "near"]
+    static let presetOrder = ["flurry", "steady", "blizzard"]
     static let presets: [String: (density: Double, speed: Double, wind: Double)] = [
         "flurry": (0.4, 0.85, 0.6),
         "steady": (1, 1, 1),
@@ -120,10 +121,23 @@ struct Config: Codable, Equatable {
             write(Config())
             return Config()
         }
-        do { return try decode(data) } catch {
+        do {
+            let config = try decode(data)
+            // Settings added by a newer version appear in the file with their defaults.
+            if !lists(config, data) { write(config) }
+            return config
+        } catch {
             NSLog("Snowfall: config not loaded, keeping previous values: \(error)")
             return nil
         }
+    }
+
+    /// Whether the file `data` holds exactly the settings of `config`: none missing, none unknown.
+    static func lists(_ config: Config, _ data: Data) -> Bool {
+        guard let file = try? JSONSerialization.jsonObject(with: data) as? NSDictionary,
+              let full = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? NSDictionary
+        else { return false }
+        return file == full
     }
 
     static func write(_ config: Config) {
@@ -153,5 +167,10 @@ struct Config: Codable, Equatable {
         let s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# "))
         guard s.count == 6, let v = UInt32(s, radix: 16) else { return (1, 1, 1) }
         return (Double(v >> 16 & 0xFF) / 255, Double(v >> 8 & 0xFF) / 255, Double(v & 0xFF) / 255)
+    }
+
+    /// 0...1 components to "#RRGGBB".
+    static func hex(_ r: Double, _ g: Double, _ b: Double) -> String {
+        "#" + [r, g, b].map { String(format: "%02X", Int((min(1, max(0, $0)) * 255).rounded())) }.joined()
     }
 }
