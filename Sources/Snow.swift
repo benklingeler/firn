@@ -111,26 +111,41 @@ final class Snowfield {
         let key = "\(url?.path ?? "") \(written?.timeIntervalSince1970 ?? 0) \(scaling) \(bloom)"
         guard key != glowKey else { return }
         glowKey = key
-        let wallpaper = url.flatMap { NSImage(contentsOf: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
+        let (bloom, bounds, pixelsPerPoint) = (bloom, glow.bounds.size, Double(screen.backingScaleFactor))
+        // Reading and blurring the wallpaper can take a second, so it runs off the main thread;
+        // the previous glow stays until the new one is ready.
+        // ponytail: a calculation that is outdated by then still runs to the end and is dropped.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var (frame, glows, spills) = (CGRect.zero, [CGImage](), [CGImage]())
+            if let wallpaper = url.flatMap({ NSImage(contentsOf: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }) {
+                frame = Bloom.frame(of: CGSize(width: wallpaper.width, height: wallpaper.height), on: bounds,
+                                    scaling, pixelsPerPoint: pixelsPerPoint)
+                // ponytail: 6 groups of lights, each one layer on its own rhythm. More groups make
+                // neighbouring lights more independent at one more full-screen layer each.
+                let radius = bloom.radius / (Double(frame.width) / Double(wallpaper.width))
+                glows = Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius,
+                                    intensity: bloom.strength, groups: 6)
+                // The lights colour flakes well beyond their halo, so the tint uses a wider, stronger
+                // spill. ponytail: 4x radius and 8x intensity, tuned on renders of a night wallpaper;
+                // the lights group the same way, so spill and glow pair up by index and flicker together.
+                if bloom.tint > 0 {
+                    spills = Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius * 4,
+                                         intensity: bloom.strength * 8, groups: 6)
+                }
+            } else if let url {
+                NSLog("Snowfall: wallpaper not readable, no glow: \(url.path)")
+            }
+            DispatchQueue.main.async {
+                guard let self, self.glowKey == key else { return }
+                self.show(glows, spills: spills, in: frame)
+            }
+        }
+    }
+
+    private func show(_ glows: [CGImage], spills: [CGImage], in frame: CGRect) {
         glow.sublayers?.forEach { $0.removeFromSuperlayer() }
         tint.sublayers?.forEach { $0.removeFromSuperlayer() }
         tint.opacity = Float(min(max(bloom.tint, 0), 1))
-        guard let wallpaper else { return }
-        let frame = Bloom.frame(of: CGSize(width: wallpaper.width, height: wallpaper.height), on: glow.bounds.size,
-                                scaling, pixelsPerPoint: Double(screen.backingScaleFactor))
-        let pointsPerPixel = Double(frame.width) / Double(wallpaper.width)
-        // ponytail: 6 groups of lights, each one layer on its own rhythm. More groups make
-        // neighbouring lights more independent at one more full-screen layer each.
-        let radius = bloom.radius / pointsPerPixel
-        let glows = Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius,
-                                intensity: bloom.strength, groups: 6)
-        // The lights colour flakes well beyond their halo, so the tint uses a wider, stronger spill.
-        // ponytail: 4x radius and 8x intensity, tuned on renders of a night wallpaper; the lights
-        // group the same way, so spill and glow pair up by index and flicker together.
-        let spills = bloom.tint > 0
-            ? Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius * 4,
-                          intensity: bloom.strength * 8, groups: 6)
-            : []
         for (index, image) in glows.enumerated() {
             let layer = CALayer()
             layer.frame = frame
