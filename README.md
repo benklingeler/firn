@@ -1,0 +1,27 @@
+# Snowfall
+
+Snow falling on the macOS desktop, between the wallpaper and the desktop icons. Menu bar app, no Dock icon.
+
+```bash
+./build.sh install
+```
+
+Builds `build/Snowfall.app`, copies it to `~/Applications` and starts it. `./build.sh` alone only builds.
+
+## Config
+
+`~/.config/snowfall/config.json` is created on first launch and reloads within 2 seconds of saving. Missing keys fall back to the defaults in `Sources/Config.swift`.
+
+| Key | Meaning |
+|---|---|
+| `preset` | `flurry`, `steady` or `blizzard`; multiplies density, speed and wind |
+| `density`, `speed`, `size` | Global multipliers |
+| `wind` | Sideways drift in points per second, positive blows right |
+| `gustStrength`, `gustEverySeconds`, `gustDurationSeconds` | Extra wind that swells and eases back |
+| `opacity`, `tint`, `tintVariation` | Overall transparency, colour as `#RRGGBB`, random colour spread |
+| `placement` | `desktop` (behind windows) or `above` (over everything) |
+| `pauseInLowPowerMode`, `respectReduceMotion` | Stop snowing in those system states |
+| `flakeImage` | Path to a PNG used instead of the drawn crystal |
+| `layers.far/mid/near` | Per depth: `shape` (`crystal` or `dot`), `size`, `sizeVariation`, `fallSpeed`, `speedVariation`, `flakesPerSecond` (per 1000 pt of width), `blur`, `opacity`, `tumble`, `windFactor` |
+
+Snow pauses when the screen is locked, the displays sleep, or windows cover the whole desktop.

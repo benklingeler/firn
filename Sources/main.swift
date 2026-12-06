@@ -1,0 +1,157 @@
+import AppKit
+import ServiceManagement
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var config = Config.load() ?? Config()
+    private var configStamp: Date?
+    private var fields: [Snowfield] = []
+    private var statusItem: NSStatusItem!
+    private var locked = false
+    private var asleep = false
+
+    func applicationDidFinishLaunching(_: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "snowflake", accessibilityDescription: "Snowfall")
+        statusItem.menu = NSMenu()
+        statusItem.menu?.delegate = self
+
+        configStamp = Self.configModified()
+        rebuildWindows()
+
+        let center = NotificationCenter.default
+        let workspace = NSWorkspace.shared.notificationCenter
+        let distributed = DistributedNotificationCenter.default()
+        center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.rebuildWindows() }
+        center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] _ in self?.updateRunning() }
+        center.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in self?.updateRunning() }
+        workspace.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.updateRunning() }
+        workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = true; self?.updateRunning() }
+        workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = false; self?.updateRunning() }
+        distributed.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = true; self?.updateRunning() }
+        distributed.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.updateRunning() }
+
+        // ponytail: polls the file's date every 2 s; a file watcher would miss editors that save by renaming.
+        let poll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.reloadConfigIfChanged() }
+        poll.tolerance = 1
+        scheduleGust()
+    }
+
+    private func rebuildWindows() {
+        fields.forEach { $0.window.orderOut(nil) }
+        fields = NSScreen.screens.map(Snowfield.init)
+        fields.forEach { $0.apply(config) }
+        updateRunning()
+    }
+
+    private func scheduleGust() {
+        let wait = max(1, Double.random(in: Config.range(config.gustEverySeconds)))
+        Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            let fx = self.config.effective
+            let extra = (fx.wind >= 0 ? 1 : -1) * fx.gust * Double.random(in: 0.6...1)
+            let duration = max(0.5, Double.random(in: Config.range(self.config.gustDurationSeconds)))
+            self.fields.filter(\.running).forEach { $0.gust(base: fx.wind, extra: extra, duration: duration) }
+            self.scheduleGust()
+        }
+    }
+
+    private var snowWanted: Bool {
+        config.enabled
+            && !(config.respectReduceMotion && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            && !(config.pauseInLowPowerMode && ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+
+    private func updateRunning() {
+        let show = snowWanted
+        for field in fields {
+            if show && !field.window.isVisible { field.window.orderFrontRegardless() }
+            if !show && field.window.isVisible { field.window.orderOut(nil) }
+            field.setRunning(show && !locked && !asleep && field.window.occlusionState.contains(.visible))
+        }
+    }
+
+    // MARK: Config file
+
+    private static func configModified() -> Date? {
+        try? FileManager.default.attributesOfItem(atPath: Config.url.path)[.modificationDate] as? Date
+    }
+
+    private func reloadConfigIfChanged() {
+        let stamp = Self.configModified()
+        guard stamp != configStamp else { return }
+        configStamp = stamp
+        guard let loaded = Config.load(), loaded != config else { return }
+        config = loaded
+        fields.forEach { $0.apply(config) }
+        updateRunning()
+    }
+
+    /// Changes one key and keeps the rest of the file as the user wrote it.
+    private func setConfigValue(_ key: String, _ value: Any) {
+        var dict: [String: Any] = [:]
+        if let data = try? Data(contentsOf: Config.url) {
+            guard let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+                let alert = NSAlert()
+                alert.messageText = "The config file has a JSON error"
+                alert.informativeText = "Fix \(Config.url.path) first. Snowfall did not change it."
+                alert.runModal()
+                return
+            }
+            dict = parsed
+        }
+        dict[key] = value
+        let data = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try? data?.write(to: Config.url, options: .atomic)
+        reloadConfigIfChanged()
+    }
+
+    // MARK: Menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(item("Snow", #selector(toggleSnow), on: config.enabled))
+        menu.addItem(.separator())
+        for name in ["flurry", "steady", "blizzard"] {
+            let preset = item(name.capitalized, #selector(choosePreset(_:)), on: config.preset == name)
+            preset.representedObject = name
+            menu.addItem(preset)
+        }
+        menu.addItem(.separator())
+        menu.addItem(item("Open Config File", #selector(openConfig)))
+        menu.addItem(item("Launch at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit Snowfall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    private func item(_ title: String, _ action: Selector, on: Bool = false) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.state = on ? .on : .off
+        return item
+    }
+
+    @objc private func toggleSnow() { setConfigValue("enabled", !config.enabled) }
+    @objc private func choosePreset(_ sender: NSMenuItem) { setConfigValue("preset", sender.representedObject as! String) }
+    @objc private func openConfig() { NSWorkspace.shared.open(Config.url) }
+
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            NSLog("Snowfall: launch at login failed: \(error)")
+        }
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
+}
+
+if let id = Bundle.main.bundleIdentifier,
+   NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
+    exit(0)
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
