@@ -86,7 +86,7 @@ final class Snowfield {
 
         container.sublayers?.forEach { $0.removeFromSuperlayer() }
         motion = []
-        cursor = Self.nowhere
+        cursor = nil
         let (w, h) = (Double(container.bounds.width), Double(container.bounds.height))
         let scale = Double(screen.backingScaleFactor)
         let fx = config.effective
@@ -171,24 +171,31 @@ final class Snowfield {
               let behavior = type.perform(selector, with: "attractor")?.takeUnretainedValue() as? NSObject
         else { return nil }
         behavior.setValue("cursor", forKey: "name")
-        behavior.setValue(-10 * strength, forKey: "stiffness")
+        behavior.setValue(false, forKey: "enabled")
+        behavior.setValue(-20 * strength, forKey: "stiffness")
         behavior.setValue(radius, forKey: "radius")
-        behavior.setValue(NSValue(point: Self.nowhere), forKey: "position")
+        // Without a falloff the force reaches every flake on screen and flings them all away.
+        // ponytail: -290 measured to keep the push local (render test); not documented by Apple.
+        behavior.setValue(-290, forKey: "falloff")
         return behavior
     }
 
-    private static let nowhere = CGPoint(x: -100_000, y: -100_000)
-    private var cursor = Snowfield.nowhere
+    private var cursor: CGPoint?
 
-    /// Moves the repelling point; `global` is in screen coordinates.
+    /// Moves the repelling point; `global` is in screen coordinates. Off this display it is
+    /// switched off, because even a distant point still pushes the whole field a little.
     func setCursor(_ global: NSPoint) {
         let frame = window.frame
-        let local = frame.contains(global) ? CGPoint(x: global.x - frame.minX, y: global.y - frame.minY) : Self.nowhere
+        let local = frame.contains(global) ? CGPoint(x: global.x - frame.minX, y: global.y - frame.minY) : nil
         guard local != cursor else { return }
+        let toggled = (local == nil) != (cursor == nil)
         cursor = local
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        motion.forEach { $0.layer.setValue(NSValue(point: local), forKeyPath: "emitterBehaviors.cursor.position") }
+        for m in motion {
+            if let local { m.layer.setValue(NSValue(point: local), forKeyPath: "emitterBehaviors.cursor.position") }
+            if toggled { m.layer.setValue(local != nil, forKeyPath: "emitterBehaviors.cursor.enabled") }
+        }
         CATransaction.commit()
     }
 
