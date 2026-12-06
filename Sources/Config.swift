@@ -106,8 +106,13 @@ struct Config: Codable, Equatable {
         (values.min() ?? 0)...(values.max() ?? 0)
     }
 
-    static let url = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".config/snowfall/config.json")
+    static let url: URL = {
+        let config = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config")
+        let folder = config.appendingPathComponent("firn")
+        // Settings from when the app was called Snowfall move along; fails quietly when there are none.
+        try? FileManager.default.moveItem(at: config.appendingPathComponent("snowfall"), to: folder)
+        return folder.appendingPathComponent("config.json")
+    }()
 
     /// Keys missing in the file fall back to the defaults, so old files keep working.
     ///
@@ -148,7 +153,7 @@ struct Config: Codable, Equatable {
             if !lists(config, data) { write(config) }
             return config
         } catch {
-            NSLog("Snowfall: config not loaded, keeping previous values: \(error)")
+            NSLog("Firn: config not loaded, keeping previous values: \(error)")
             return nil
         }
     }

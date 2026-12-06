@@ -133,7 +133,7 @@ final class Snowfield {
                                          intensity: bloom.strength * 8, groups: 6)
                 }
             } else if let url {
-                NSLog("Snowfall: wallpaper not readable, no glow: \(url.path)")
+                NSLog("Firn: wallpaper not readable, no glow: \(url.path)")
             }
             DispatchQueue.main.async {
                 guard let self, self.glowKey == key else { return }
