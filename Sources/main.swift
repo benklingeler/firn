@@ -34,6 +34,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let poll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.reloadConfigIfChanged() }
         poll.tolerance = 1
         scheduleGust()
+
+        NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .rightMouseDragged]) { [weak self] _ in
+            self?.cursorMoved()
+        }
+    }
+
+    private var lastCursorUpdate = 0.0
+
+    // ponytail: at most 30 updates a second, and only while the mouse moves.
+    private func cursorMoved() {
+        let now = CACurrentMediaTime()
+        guard config.cursorStrength > 0, now - lastCursorUpdate > 1.0 / 30 else { return }
+        lastCursorUpdate = now
+        let location = NSEvent.mouseLocation
+        fields.filter(\.running).forEach { $0.setCursor(location) }
     }
 
     private func rebuildWindows() {
@@ -100,8 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             dict = parsed
         }
         dict[key] = value
-        let data = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try? data?.write(to: Config.url, options: .atomic)
+        try? Config.json(dict).write(to: Config.url, options: .atomic)
         reloadConfigIfChanged()
     }
 

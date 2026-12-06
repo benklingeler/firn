@@ -17,6 +17,23 @@ assert(roundTrip == Config())
 // Broken input throws instead of resetting the user's values.
 assert((try? Config.decode("{nope".data(using: .utf8)!)) == nil)
 
+// Depth planes: anchors kept, steps interpolated far to near; randomness 0 gives exact blends.
+var exact = Config()
+exact.randomness = 0
+let planes = exact.planes()
+assert(planes.count == 3 + 2 * exact.depthSteps)
+assert(planes.first == exact.layers["far"] && planes.last == exact.layers["near"])
+assert(planes[exact.depthSteps + 1] == exact.layers["mid"])
+let far = exact.layers["far"]!, mid = exact.layers["mid"]!
+assert(abs(planes[1].fallSpeed - (far.fallSpeed + (mid.fallSpeed - far.fallSpeed) / 3)) < 1e-9)
+assert(zip(planes, planes.dropFirst()).allSatisfy { $0.fallSpeed < $1.fallSpeed })
+exact.depthSteps = 0
+assert(exact.planes().count == 3)
+
+// Written JSON keeps short decimals and booleans.
+let written = String(data: Config.json(["a": 0.3, "b": true, "c": [5.0]]), encoding: .utf8)!
+assert(written.contains("0.3") && !written.contains("0.29") && written.contains("true") && !written.contains("5.0"))
+
 // Tint parsing.
 assert(Config.rgb("#FF8000") == (1, 128.0 / 255, 0))
 assert(Config.rgb("garbage") == (1, 1, 1))

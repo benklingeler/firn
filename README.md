@@ -19,9 +19,14 @@ Builds `build/Snowfall.app`, copies it to `~/Applications` and starts it. `./bui
 | `wind` | Sideways drift in points per second, positive blows right |
 | `gustStrength`, `gustEverySeconds`, `gustDurationSeconds` | Extra wind that swells and eases back |
 | `opacity`, `tint`, `tintVariation` | Overall transparency, colour as `#RRGGBB`, random colour spread |
+| `depthSteps` | Extra depth planes between far/mid and mid/near, each blended and randomized |
+| `randomness` | Random spread of size, blur, speed and opacity per plane; 0 = exact values |
+| `cursorStrength`, `cursorRadius` | How hard and how far flakes swerve away from the cursor; strength 0 = off |
 | `placement` | `desktop` (behind windows) or `above` (over everything) |
 | `pauseInLowPowerMode`, `respectReduceMotion` | Stop snowing in those system states |
 | `flakeImage` | Path to a PNG used instead of the drawn crystal |
 | `layers.far/mid/near` | Per depth: `shape` (`crystal` or `dot`), `size`, `sizeVariation`, `fallSpeed`, `speedVariation`, `flakesPerSecond` (per 1000 pt of width), `blur`, `opacity`, `tumble`, `windFactor` |
 
 Snow pauses when the screen is locked, the displays sleep, or windows cover the whole desktop.
+
+The cursor effect uses a private Core Animation API (`CAEmitterBehavior`). If a macOS update removes it, the effect switches off and the snow keeps falling.

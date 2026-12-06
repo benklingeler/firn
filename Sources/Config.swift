@@ -11,6 +11,24 @@ struct LayerConfig: Codable, Equatable {
     var opacity: Double          // 0...1, multiplied with the global opacity
     var tumble: Double           // max spin in radians per second
     var windFactor: Double       // how strongly wind moves this layer (parallax)
+
+    /// A depth plane between self (t = 0) and other (t = 1), each value nudged at random.
+    func blend(_ other: LayerConfig, _ t: Double, randomness r: Double) -> LayerConfig {
+        func mix(_ a: Double, _ b: Double, _ spread: Double) -> Double {
+            max(0, (a + (b - a) * t) * (1 + Double.random(in: -spread...spread) * r))
+        }
+        return LayerConfig(
+            shape: Double.random(in: 0..<1) < t ? other.shape : shape,
+            size: mix(size, other.size, 0.2),
+            sizeVariation: mix(sizeVariation, other.sizeVariation, 0),
+            fallSpeed: mix(fallSpeed, other.fallSpeed, 0.12),
+            speedVariation: mix(speedVariation, other.speedVariation, 0),
+            flakesPerSecond: mix(flakesPerSecond, other.flakesPerSecond, 0.2),
+            blur: mix(blur, other.blur, 0.4),
+            opacity: min(1, mix(opacity, other.opacity, 0.15)),
+            tumble: mix(tumble, other.tumble, 0.3),
+            windFactor: mix(windFactor, other.windFactor, 0.1))
+    }
 }
 
 struct Config: Codable, Equatable {
@@ -25,19 +43,37 @@ struct Config: Codable, Equatable {
     var gustDurationSeconds = [3.0, 7.0]
     var opacity = 0.8
     var tint = "#E8F0FF"
-    var tintVariation = 0.04
+    var tintVariation = 0.1
+    var depthSteps = 2           // extra depth planes between far/mid and mid/near
+    var randomness = 1.0         // 0 = exact values, 2 = twice the random spread
+    var cursorStrength = 1.0     // how hard flakes swerve away from the cursor, 0 = off
+    var cursorRadius = 90.0      // points
     var placement = "desktop"    // "desktop" (behind windows) or "above" (over everything)
     var pauseInLowPowerMode = true
     var respectReduceMotion = true
     var flakeImage = ""          // optional PNG path used for crystal layers
     var layers: [String: LayerConfig] = [
-        "far": LayerConfig(shape: "dot", size: 5, sizeVariation: 0.5, fallSpeed: 35, speedVariation: 0.3,
-                           flakesPerSecond: 5, blur: 0.5, opacity: 0.75, tumble: 0, windFactor: 0.5),
-        "mid": LayerConfig(shape: "crystal", size: 11, sizeVariation: 0.4, fallSpeed: 70, speedVariation: 0.3,
-                           flakesPerSecond: 5, blur: 0, opacity: 0.9, tumble: 0.6, windFactor: 1),
-        "near": LayerConfig(shape: "crystal", size: 24, sizeVariation: 0.35, fallSpeed: 150, speedVariation: 0.25,
-                            flakesPerSecond: 0.5, blur: 2.5, opacity: 0.85, tumble: 0.4, windFactor: 1.8),
+        "far": LayerConfig(shape: "dot", size: 5, sizeVariation: 0.6, fallSpeed: 35, speedVariation: 0.35,
+                           flakesPerSecond: 8, blur: 0.6, opacity: 0.75, tumble: 0, windFactor: 0.5),
+        "mid": LayerConfig(shape: "crystal", size: 11, sizeVariation: 0.5, fallSpeed: 70, speedVariation: 0.3,
+                           flakesPerSecond: 6, blur: 0, opacity: 0.9, tumble: 0.6, windFactor: 1),
+        "near": LayerConfig(shape: "crystal", size: 24, sizeVariation: 0.45, fallSpeed: 150, speedVariation: 0.25,
+                            flakesPerSecond: 0.8, blur: 2.5, opacity: 0.85, tumble: 0.4, windFactor: 1.8),
     ]
+
+    /// Far to near: the configured layers plus `depthSteps` randomized planes between each pair.
+    func planes() -> [LayerConfig] {
+        let anchors = Config.layerOrder.compactMap { layers[$0] }
+        guard let first = anchors.first else { return [] }
+        let steps = max(0, depthSteps)
+        var result = [first]
+        for (a, b) in zip(anchors, anchors.dropFirst()) {
+            for i in 1...steps + 1 {
+                result.append(i == steps + 1 ? b : a.blend(b, Double(i) / Double(steps + 1), randomness: randomness))
+            }
+        }
+        return result
+    }
 
     static let layerOrder = ["far", "mid", "near"]
     static let presets: [String: (density: Double, speed: Double, wind: Double)] = [
@@ -87,10 +123,25 @@ struct Config: Codable, Equatable {
     }
 
     static func write(_ config: Config) {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? JSONEncoder().encode(config),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? encoder.encode(config).write(to: url, options: .atomic)
+        try? json(object).write(to: url, options: .atomic)
+    }
+
+    /// Pretty JSON that prints 0.3 as 0.3, not 0.29999999999999999.
+    static func json(_ object: [String: Any]) -> Data {
+        func tidy(_ value: Any) -> Any {
+            switch value {
+            case let dict as [String: Any]: return dict.mapValues(tidy)
+            case let array as [Any]: return array.map(tidy)
+            case let n as NSNumber where CFGetTypeID(n) != CFBooleanGetTypeID():
+                return NSDecimalNumber(string: "\(n.doubleValue)")
+            default: return value
+            }
+        }
+        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return (try? JSONSerialization.data(withJSONObject: tidy(object), options: options)) ?? Data()
     }
 
     /// "#RRGGBB" to 0...1 components; white on bad input.

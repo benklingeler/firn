@@ -18,19 +18,24 @@ enum Flakes {
         if let custom {
             ctx.draw(custom, in: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r))
         } else if shape == "dot" {
-            let colors = [CGColor(gray: 1, alpha: 1), CGColor(gray: 1, alpha: 0.6), CGColor(gray: 1, alpha: 0)] as CFArray
+            let core = CGFloat.random(in: 0.35...0.8)
+            let colors = [CGColor(gray: 1, alpha: 1), CGColor(gray: 1, alpha: core), CGColor(gray: 1, alpha: 0)] as CFArray
             let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 0.5, 1])!
             ctx.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: r, options: [])
         } else {
-            let line = max(1, r * 0.14)
+            // Every call draws a different crystal: branch count, position and length vary.
+            let line = max(1, r * CGFloat.random(in: 0.1...0.18))
             let arm = r - line / 2
+            let branches = (0..<Int.random(in: 1...3)).map { _ in
+                (CGFloat.random(in: 0.3...0.8), CGFloat.random(in: 0.15...0.4))
+            }
             ctx.setStrokeColor(CGColor(gray: 1, alpha: 1))
             ctx.setLineWidth(line)
             ctx.setLineCap(.round)
             for _ in 0..<6 {
                 ctx.move(to: .zero)
                 ctx.addLine(to: CGPoint(x: arm, y: 0))
-                for (at, length) in [(0.45, 0.32), (0.72, 0.22)] {
+                for (at, length) in branches {
                     let base = CGPoint(x: arm * at, y: 0)
                     let dx = arm * length * 0.5, dy = arm * length * 0.866
                     ctx.move(to: base); ctx.addLine(to: CGPoint(x: base.x + dx, y: dy))
@@ -53,7 +58,7 @@ final class Snowfield {
     let window: NSWindow
     private let screen: NSScreen
     private let container = CALayer()
-    private var motion: [String: (layer: CAEmitterLayer, fall: Double, windFactor: Double)] = [:]
+    private var motion: [(layer: CAEmitterLayer, cells: [String], fall: Double, windFactor: Double)] = []
     private(set) var running = true
 
     init(screen: NSScreen) {
@@ -80,7 +85,8 @@ final class Snowfield {
             : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)
 
         container.sublayers?.forEach { $0.removeFromSuperlayer() }
-        motion = [:]
+        motion = []
+        cursor = Self.nowhere
         let (w, h) = (Double(container.bounds.width), Double(container.bounds.height))
         let scale = Double(screen.backingScaleFactor)
         let fx = config.effective
@@ -90,11 +96,11 @@ final class Snowfield {
                 .cgImage(forProposedRect: nil, context: nil, hints: nil)
         let longestGust = config.gustDurationSeconds.max() ?? 0
 
-        for name in Config.layerOrder {
-            guard let l = config.layers[name] else { continue }
+        let r = max(0, config.randomness)
+        for (index, l) in config.planes().enumerated() {
             let fall = max(1, l.fallSpeed * fx.speed)
             let size = max(1, l.size * config.size)
-            let margin = size / 2 + 3 * l.blur
+            let margin = size * (1 + l.sizeVariation) / 2 + 3 * (l.blur * (1 + r) + r)
             let slowest = fall * (1 - min(max(l.speedVariation, 0), 0.9))
             let lifetime = (h + 2 * margin) / slowest * 1.05
 
@@ -115,29 +121,75 @@ final class Snowfield {
             emitter.beginTime = container.convertTime(CACurrentMediaTime(), from: nil) - lifetime
 
             let wind = fx.wind * l.windFactor
-            let cell = CAEmitterCell()
-            cell.name = name
-            cell.contents = Flakes.image(shape: l.shape, diameter: size, blur: l.blur, scale: scale,
-                                         custom: l.shape == "crystal" ? custom : nil)
-            cell.contentsScale = CGFloat(scale)
-            cell.birthRate = Float(l.flakesPerSecond * fx.density * width / 1000)
-            cell.lifetime = Float(lifetime)
-            cell.velocity = CGFloat(hypot(wind, fall))
-            cell.velocityRange = CGFloat(fall * l.speedVariation)
-            cell.emissionLongitude = CGFloat(Self.angle(wind: wind, fall: fall))
-            cell.emissionRange = 0.12
-            cell.scaleRange = CGFloat(l.sizeVariation)
-            cell.spinRange = CGFloat(l.tumble)
-            cell.color = CGColor(srgbRed: tint.r, green: tint.g, blue: tint.b, alpha: config.opacity * l.opacity)
-            cell.redRange = Float(config.tintVariation)
-            cell.greenRange = Float(config.tintVariation)
-            cell.blueRange = Float(config.tintVariation)
-            cell.alphaRange = Float(config.opacity * l.opacity * 0.3)
-            emitter.emitterCells = [cell]
+            let alpha = config.opacity * l.opacity
+            let tv = config.tintVariation
+            // ponytail: 3 designs per plane; more adds variety but also one emitter cell each.
+            emitter.emitterCells = (0..<3).map { variant in
+                let cell = CAEmitterCell()
+                cell.name = "p\(index)v\(variant)"
+                cell.contents = Flakes.image(
+                    shape: l.shape,
+                    diameter: max(1, size * Double.random(in: (1 - 0.15 * r)...(1 + 0.15 * r))),
+                    blur: max(0, l.blur * Double.random(in: (1 - 0.5 * r)...(1 + 0.5 * r)) + Double.random(in: 0...0.4) * r),
+                    scale: scale,
+                    custom: l.shape == "crystal" ? custom : nil)
+                cell.contentsScale = CGFloat(scale)
+                cell.birthRate = Float(l.flakesPerSecond * fx.density * width / 1000 / 3)
+                cell.lifetime = Float(lifetime)
+                cell.velocity = CGFloat(hypot(wind, fall))
+                cell.velocityRange = CGFloat(fall * l.speedVariation)
+                cell.emissionLongitude = CGFloat(Self.angle(wind: wind, fall: fall))
+                cell.emissionRange = 0.12
+                cell.scaleRange = CGFloat(l.sizeVariation)
+                cell.spinRange = CGFloat(l.tumble)
+                func channel(_ c: Double) -> Double { min(1, max(0, c + Double.random(in: -tv...tv) / 2)) }
+                cell.color = CGColor(srgbRed: channel(tint.r), green: channel(tint.g), blue: channel(tint.b), alpha: alpha)
+                cell.redRange = Float(tv)
+                cell.greenRange = Float(tv)
+                cell.blueRange = Float(tv)
+                cell.alphaRange = Float(alpha * 0.45)
+                return cell
+            }
+
+            if config.cursorStrength > 0,
+               let repeller = Self.repeller(strength: config.cursorStrength * l.windFactor, radius: config.cursorRadius) {
+                emitter.setValue([repeller], forKey: "emitterBehaviors")
+            }
 
             container.addSublayer(emitter)
-            motion[name] = (emitter, fall, l.windFactor)
+            motion.append((emitter, emitter.emitterCells!.compactMap(\.name), fall, l.windFactor))
         }
+    }
+
+    // ponytail: private Core Animation API (CAEmitterBehavior). It runs in the render server, so
+    // existing flakes react without per-frame work here. Returns nil, and the cursor effect is
+    // simply off, if a macOS update removes it.
+    private static func repeller(strength: Double, radius: Double) -> NSObject? {
+        let selector = NSSelectorFromString("behaviorWithType:")
+        guard let type = NSClassFromString("CAEmitterBehavior") as AnyObject?,
+              type.responds(to: selector),
+              let behavior = type.perform(selector, with: "attractor")?.takeUnretainedValue() as? NSObject
+        else { return nil }
+        behavior.setValue("cursor", forKey: "name")
+        behavior.setValue(-10 * strength, forKey: "stiffness")
+        behavior.setValue(radius, forKey: "radius")
+        behavior.setValue(NSValue(point: Self.nowhere), forKey: "position")
+        return behavior
+    }
+
+    private static let nowhere = CGPoint(x: -100_000, y: -100_000)
+    private var cursor = Snowfield.nowhere
+
+    /// Moves the repelling point; `global` is in screen coordinates.
+    func setCursor(_ global: NSPoint) {
+        let frame = window.frame
+        let local = frame.contains(global) ? CGPoint(x: global.x - frame.minX, y: global.y - frame.minY) : Self.nowhere
+        guard local != cursor else { return }
+        cursor = local
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        motion.forEach { $0.layer.setValue(NSValue(point: local), forKeyPath: "emitterBehaviors.cursor.position") }
+        CATransaction.commit()
     }
 
     /// Emission angle 0 points straight down in this (unflipped) layer; positive angles lean right.
@@ -148,14 +200,16 @@ final class Snowfield {
     func gust(base: Double, extra: Double, duration: Double) {
         let steps = 16
         let envelope = (0...steps).map { pow(sin(.pi * Double($0) / Double(steps)), 2) }
-        for (name, m) in motion {
+        for m in motion {
             let winds = envelope.map { (base + extra * $0) * m.windFactor }
             for (key, values) in [("emissionLongitude", winds.map { Self.angle(wind: $0, fall: m.fall) }),
                                   ("velocity", winds.map { hypot($0, m.fall) })] {
-                let animation = CAKeyframeAnimation(keyPath: "emitterCells.\(name).\(key)")
-                animation.values = values
-                animation.duration = duration
-                m.layer.add(animation, forKey: "gust.\(key)")
+                for name in m.cells {
+                    let animation = CAKeyframeAnimation(keyPath: "emitterCells.\(name).\(key)")
+                    animation.values = values
+                    animation.duration = duration
+                    m.layer.add(animation, forKey: "gust.\(name).\(key)")
+                }
             }
         }
     }
