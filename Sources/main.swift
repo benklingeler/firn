@@ -1,5 +1,6 @@
 import AppKit
 import ServiceManagement
+import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var config = Config.load() ?? Config()
@@ -100,27 +101,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard stamp != configStamp else { return }
         configStamp = stamp
         guard let loaded = Config.load(), loaded != config else { return }
-        config = loaded
-        fields.forEach { $0.apply(config) }
-        updateRunning()
+        use(loaded)
     }
 
-    /// Changes one key and keeps the rest of the file as the user wrote it.
-    private func setConfigValue(_ key: String, _ value: Any) {
-        var dict: [String: Any] = [:]
-        if let data = try? Data(contentsOf: Config.url) {
-            guard let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-                let alert = NSAlert()
-                alert.messageText = "The config file has a JSON error"
-                alert.informativeText = "Fix \(Config.url.path) first. Snowfall did not change it."
-                alert.runModal()
-                return
-            }
-            dict = parsed
+    private func use(_ new: Config) {
+        config = new
+        fields.forEach { $0.apply(config) }
+        updateRunning()
+        settings.config = config
+    }
+
+    /// Applies a change made in the menu or the settings window and writes it to the file.
+    private func save(_ new: Config) {
+        guard new != config else { return }
+        if let data = try? Data(contentsOf: Config.url), (try? Config.decode(data)) == nil {
+            let alert = NSAlert()
+            alert.messageText = "The config file has an error"
+            alert.informativeText = "Fix \(Config.url.path) first. Snowfall did not change it."
+            alert.runModal()
+            settings.config = config
+            return
         }
-        dict[key] = value
-        try? Config.json(dict).write(to: Config.url, options: .atomic)
-        reloadConfigIfChanged()
+        Config.write(new)
+        configStamp = Self.configModified()
+        use(new)
+    }
+
+    private func change(_ edit: (inout Config) -> Void) {
+        var new = config
+        edit(&new)
+        save(new)
+    }
+
+    // MARK: Settings window
+
+    private lazy var settings = SettingsModel(config: config) { [weak self] in self?.save($0) }
+    private var settingsWindow: NSWindow?
+
+    @objc private func openSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: settings)))
+            window.title = "Snowfall"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
     // MARK: Menu
@@ -129,12 +157,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         menu.addItem(item("Snow", #selector(toggleSnow), on: config.enabled))
         menu.addItem(.separator())
-        for name in ["flurry", "steady", "blizzard"] {
+        for name in Config.presetOrder {
             let preset = item(name.capitalized, #selector(choosePreset(_:)), on: config.preset == name)
             preset.representedObject = name
             menu.addItem(preset)
         }
         menu.addItem(.separator())
+        menu.addItem(item("Settings…", #selector(openSettings)))
         menu.addItem(item("Open Config File", #selector(openConfig)))
         menu.addItem(item("Launch at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled))
         menu.addItem(.separator())
@@ -148,8 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    @objc private func toggleSnow() { setConfigValue("enabled", !config.enabled) }
-    @objc private func choosePreset(_ sender: NSMenuItem) { setConfigValue("preset", sender.representedObject as! String) }
+    @objc private func toggleSnow() { change { $0.enabled.toggle() } }
+    @objc private func choosePreset(_ sender: NSMenuItem) { change { $0.preset = sender.representedObject as! String } }
     @objc private func openConfig() { NSWorkspace.shared.open(Config.url) }
 
     @objc private func toggleLogin() {
