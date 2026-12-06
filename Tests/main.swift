@@ -1,15 +1,30 @@
 import CoreGraphics
 import Foundation
 
-// Partial file: missing keys and partial layers fall back to defaults.
+// Partial file: missing keys fall back to defaults, and the old name of "weather" still works.
 let partial = #"{"wind": -5, "preset": "blizzard", "layers": {"near": {"blur": 9}}}"#.data(using: .utf8)!
 let c = try Config.decode(partial)
 assert(c.wind == -5)
 assert(c.opacity == Config().opacity)
-assert(c.layers["near"]?.blur == 9)
+assert(c.weather == "blizzard" && c.effective.density == 2.2 && c.effective.wind == -15)
+assert(try! Config.decode(#"{"preset": "flurry", "weather": "blizzard"}"#.data(using: .utf8)!).weather == "blizzard")
+
+// Layers: a file with layers has exactly those, each completed from the default of its name or
+// from "mid"; a file without has the three defaults. Far to near is small to large.
+assert(c.layers.count == 1 && c.layers["near"]?.blur == 9)
 assert(c.layers["near"]?.size == Config().layers["near"]?.size)
-assert(c.layers["far"] == Config().layers["far"])
-assert(c.effective.density == 2.2 && c.effective.wind == -15)
+assert(try! Config.decode("{}".data(using: .utf8)!).layers == Config().layers)
+let custom = try Config.decode(#"{"layers": {"far": {}, "haze": {"size": 2}, "huge": {"size": 80}}}"#.data(using: .utf8)!)
+assert(custom.layerNames == ["haze", "far", "huge"])
+assert(custom.layers["haze"]?.fallSpeed == Config().layers["mid"]?.fallSpeed)
+assert(custom.planes().count == 3 + 2 * custom.depthSteps)
+var grown = Config()
+let added = grown.addLayer(like: "near")
+assert(added == "layer 1" && grown.layers[added] == grown.layers["near"] && grown.layers.count == 4)
+assert(grown.addLayer(like: "gone") == "layer 2" && grown.layers["layer 2"] == Config().layers["mid"])
+var crowded = Config()
+crowded.depthSteps = 100_000
+assert(crowded.planes().count == 3 + 2 * 10)
 
 // Full round trip.
 let roundTrip = try Config.decode(JSONEncoder().encode(Config()))
@@ -59,7 +74,6 @@ simple.gusts = simple.gusts
 simple.cursorPush = simple.cursorPush
 simple.glow = simple.glow
 simple.lights = simple.lights
-simple.depthBlur = simple.depthBlur
 simple.flakeStyle = simple.flakeStyle
 assert(simple == Config())
 simple.gusts = 1
@@ -70,16 +84,40 @@ simple.cursorPush = 3
 assert(simple.cursorStrength == 3 && simple.cursorRadius == 150)
 simple.glow = 2
 assert(simple.bloom == 2 && simple.bloomTint == 1)
-simple.depthBlur = 2
-assert(simple.layers["near"]?.blur == 5 && simple.layers["far"]?.blur == 1.2 && simple.layers["mid"]?.blur == 0)
 assert(simple.flakeStyle == "crystals")
+_ = simple.addLayer(like: "far")
 simple.flakeStyle = "dots"
 assert(simple.flakeStyle == "dots" && simple.layers.values.allSatisfy { $0.shape == "dot" })
 simple.flakeImage = "~/flake.png"
 simple.flakeStyle = "picture"
 assert(simple.flakeStyle == "picture" && simple.layers["near"]?.shape == "crystal")
 simple.flakeStyle = "crystals"
-assert(simple.flakeImage.isEmpty && simple.layers["far"]?.shape == "dot")
+assert(simple.flakeImage.isEmpty && simple.layers["far"]?.shape == "dot" && simple.layers["layer 1"]?.shape == "crystal")
+
+// Presets: a preset carries the look and leaves the settings of this Mac alone; a look is
+// recognised as its preset again; a partial preset fills up with defaults, not with the current look.
+var mine = Config()
+mine.enabled = false
+mine.placement = "above"
+var look = Config()
+look.wind = 0.1 + 0.2
+look.weather = "blizzard"
+look.layers["haze"] = look.layers["far"]
+let presetFile = look.preset()
+let presetText = String(data: presetFile, encoding: .utf8)!
+assert(Config.ownKeys.allSatisfy { !presetText.contains("\"\($0)\"") } && presetText.contains("madeWithVersion"))
+let loaded = try mine.applying(preset: presetFile)
+assert(!loaded.enabled && loaded.placement == "above")
+assert(loaded.wind == look.wind && loaded.weather == "blizzard" && loaded.layers == look.layers)
+assert(try! loaded.applying(preset: presetFile) == loaded && (try! mine.applying(preset: presetFile)) != mine)
+let hostile = #"{"enabled": true, "placement": "desktop", "wind": 3}"#.data(using: .utf8)!
+var breezy = mine
+breezy.wind = 3
+assert(try! loaded.applying(preset: hostile) == breezy)
+assert((try? mine.applying(preset: "[1]".data(using: .utf8)!)) == nil)
+assert((try? mine.applying(preset: #"{"wind": "strong"}"#.data(using: .utf8)!)) == nil)
+assert(Config.presetName(" ../../Night: calm. ") == "-..-Night- calm" && Config.presetName(" .. ").isEmpty)
+assert(Config.presetName("a/b") == "a-b")
 
 // Bloom: each white spot on dark grey glows in a picture of its own, around that spot only,
 // and grey alone does not glow.

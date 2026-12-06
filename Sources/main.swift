@@ -151,6 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.center()
             settingsWindow = window
         }
+        settings.presets = Config.presetNames()
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
@@ -160,9 +161,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(item("Snow", #selector(toggleSnow), on: config.enabled))
-        menu.addItem(.separator())
-        for name in Config.presetOrder {
-            let preset = item(name.capitalized, #selector(choosePreset(_:)), on: config.preset == name)
+        menu.addItem(.sectionHeader(title: "Weather"))
+        for name in Config.weatherOrder {
+            let weather = item(name.capitalized, #selector(chooseWeather(_:)), on: config.weather == name)
+            weather.representedObject = name
+            menu.addItem(weather)
+        }
+        let presets = Config.presetNames()
+        if !presets.isEmpty { menu.addItem(.sectionHeader(title: "Presets")) }
+        for name in presets {
+            let preset = item(name, #selector(usePreset(_:)), on: config.applying(presetNamed: name) == config)
             preset.representedObject = name
             menu.addItem(preset)
         }
@@ -182,7 +190,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleSnow() { change { $0.enabled.toggle() } }
-    @objc private func choosePreset(_ sender: NSMenuItem) { change { $0.preset = sender.representedObject as! String } }
+    @objc private func chooseWeather(_ sender: NSMenuItem) { change { $0.weather = sender.representedObject as! String } }
+    @objc private func usePreset(_ sender: NSMenuItem) {
+        change { $0 = $0.applying(presetNamed: sender.representedObject as! String) ?? $0 }
+    }
     @objc private func openConfig() { NSWorkspace.shared.open(Config.url) }
 
     @objc private func toggleLogin() {

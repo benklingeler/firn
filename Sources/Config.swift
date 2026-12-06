@@ -33,10 +33,11 @@ struct LayerConfig: Codable, Equatable {
 
 struct Config: Codable, Equatable {
     var enabled = true
-    var preset = "steady"        // "flurry", "steady" or "blizzard"
+    var weather = "steady"       // "flurry", "steady" or "blizzard"
     var density = 1.0
     var speed = 1.0
     var size = 1.0
+    var blur = 1.0               // multiplies the blur of every layer
     var wind = 10.0              // points per second, positive blows right
     var gustStrength = 20.0
     var gustEverySeconds = [10.0, 30.0]
@@ -57,6 +58,7 @@ struct Config: Codable, Equatable {
     var pauseInLowPowerMode = true
     var respectReduceMotion = true
     var flakeImage = ""          // optional PNG path used for crystal layers
+    // Any number of layers under any names; the three below are only the defaults.
     var layers: [String: LayerConfig] = [
         "far": LayerConfig(shape: "dot", size: 5, sizeVariation: 0.6, fallSpeed: 35, speedVariation: 0.35,
                            flakesPerSecond: 8, blur: 0.6, opacity: 0.75, tumble: 0, windFactor: 0.5),
@@ -68,9 +70,10 @@ struct Config: Codable, Equatable {
 
     /// Far to near: the configured layers plus `depthSteps` randomized planes between each pair.
     func planes() -> [LayerConfig] {
-        let anchors = Config.layerOrder.compactMap { layers[$0] }
+        let anchors = layerNames.compactMap { layers[$0] }
         guard let first = anchors.first else { return [] }
-        let steps = max(0, depthSteps)
+        // ponytail: at most 10 steps, so a config from elsewhere cannot ask for thousands of planes.
+        let steps = min(max(0, depthSteps), 10)
         var result = [first]
         for (a, b) in zip(anchors, anchors.dropFirst()) {
             for i in 1...steps + 1 {
@@ -80,16 +83,22 @@ struct Config: Codable, Equatable {
         return result
     }
 
-    static let layerOrder = ["far", "mid", "near"]
-    static let presetOrder = ["flurry", "steady", "blizzard"]
-    static let presets: [String: (density: Double, speed: Double, wind: Double)] = [
+    /// The layers from far to near.
+    // ponytail: the order is the flake size (bigger is nearer), so layers need no position of
+    // their own. Add an explicit order when a small-flake layer has to sit in front.
+    var layerNames: [String] {
+        layers.keys.sorted { (layers[$0]!.size, $0) < (layers[$1]!.size, $1) }
+    }
+
+    static let weatherOrder = ["flurry", "steady", "blizzard"]
+    static let weathers: [String: (density: Double, speed: Double, wind: Double)] = [
         "flurry": (0.4, 0.85, 0.6),
         "steady": (1, 1, 1),
         "blizzard": (2.2, 1.5, 3),
     ]
 
     var effective: (density: Double, speed: Double, wind: Double, gust: Double) {
-        let p = Config.presets[preset] ?? (1, 1, 1)
+        let p = Config.weathers[weather] ?? (1, 1, 1)
         return (p.density * density, p.speed * speed, p.wind * wind, p.wind * gustStrength)
     }
 
@@ -101,13 +110,24 @@ struct Config: Codable, Equatable {
         .appendingPathComponent(".config/snowfall/config.json")
 
     /// Keys missing in the file fall back to the defaults, so old files keep working.
+    ///
+    /// Layers are the exception: a file that has `layers` gets exactly those, so a layer can be
+    /// removed. Only the values missing inside a layer are filled in, from the default layer of
+    /// that name or else from "mid".
     static func decode(_ data: Data) throws -> Config {
         let defaults = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Config())) as! [String: Any]
-        guard let user = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard var user = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw CocoaError(.propertyListReadCorrupt)
         }
-        let merged = try JSONSerialization.data(withJSONObject: merge(defaults, user))
-        return try JSONDecoder().decode(Config.self, from: merged)
+        // "weather" was called "preset" before presets became saved looks.
+        if user["weather"] == nil { user["weather"] = user["preset"] }
+        var merged = merge(defaults, user)
+        if let own = user["layers"] as? [String: Any], let standard = defaults["layers"] as? [String: [String: Any]] {
+            merged["layers"] = Dictionary(uniqueKeysWithValues: own.map { name, layer in
+                (name, merge(standard[name] ?? standard["mid"]!, layer as? [String: Any] ?? [:]))
+            })
+        }
+        return try JSONDecoder().decode(Config.self, from: JSONSerialization.data(withJSONObject: merged))
     }
 
     static func merge(_ base: [String: Any], _ over: [String: Any]) -> [String: Any] {
@@ -215,12 +235,6 @@ extension Config {
         set { bloomThreshold = 1 - newValue }
     }
 
-    /// Depth of field: the blur of the far and near flakes as a multiple of the defaults.
-    var depthBlur: Double {
-        get { (layers["near"]?.blur ?? 0) / Config.standard.layers["near"]!.blur }
-        set { for (name, layer) in Config.standard.layers { layers[name]?.blur = layer.blur * newValue } }
-    }
-
     /// "crystals", "dots" or "picture" (the flake image, drawn in place of the crystals).
     var flakeStyle: String {
         get {
@@ -229,9 +243,73 @@ extension Config {
         }
         set {
             if newValue != "picture" { flakeImage = "" }
-            for (name, layer) in Config.standard.layers {
-                layers[name]?.shape = newValue == "dots" ? "dot" : layer.shape
+            for name in layers.keys {
+                layers[name]?.shape = newValue == "dots" ? "dot" : Config.standard.layers[name]?.shape ?? "crystal"
             }
         }
+    }
+
+    /// Adds a copy of layer `name` (of the default "mid" layer when there is none) under a free
+    /// name and returns that name.
+    mutating func addLayer(like name: String) -> String {
+        let new = (1...).lazy.map { "layer \($0)" }.first { self.layers[$0] == nil }!
+        layers[new] = layers[name] ?? Config.standard.layers["mid"]
+        return new
+    }
+}
+
+/// Presets: a look saved under a name as a JSON file in the presets folder, which is all it
+/// takes to share one. A file may list only some settings; the rest are the defaults.
+extension Config {
+    static let presetsFolder = url.deletingLastPathComponent().appendingPathComponent("presets")
+
+    /// Settings that belong to this Mac and not to a look: presets neither store nor change them.
+    static let ownKeys = ["enabled", "placement", "pauseInLowPowerMode", "respectReduceMotion"]
+
+    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+
+    /// The look as a preset file.
+    // ponytail: a flake picture travels as its path, so it only shows where that file exists.
+    func preset() -> Data {
+        var look = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(self))) as? [String: Any] ?? [:]
+        Config.ownKeys.forEach { look[$0] = nil }
+        look["madeWithVersion"] = Config.version
+        return Config.json(look)
+    }
+
+    /// This config with the look of a preset file; throws when the file is not a preset.
+    func applying(preset: Data) throws -> Config {
+        guard var look = try JSONSerialization.jsonObject(with: preset) as? [String: Any],
+              let mine = try JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as? [String: Any]
+        else { throw CocoaError(.propertyListReadCorrupt) }
+        Config.ownKeys.forEach { look[$0] = mine[$0] }
+        return try Config.decode(JSONSerialization.data(withJSONObject: look))
+    }
+
+    /// A typed name as a file name: no folders, no hidden files. Empty when nothing usable is left.
+    static func presetName(_ typed: String) -> String {
+        typed.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".").union(.whitespacesAndNewlines))
+    }
+
+    static func presetURL(_ name: String) -> URL {
+        presetsFolder.appendingPathComponent(presetName(name)).appendingPathExtension("json")
+    }
+
+    /// The names of the saved presets.
+    static func presetNames() -> [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: presetsFolder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// The saved preset `name`, if it is one.
+    func applying(presetNamed name: String) -> Config? {
+        (try? Data(contentsOf: Config.presetURL(name))).flatMap { try? applying(preset: $0) }
+    }
+
+    func save(presetNamed name: String) throws {
+        try FileManager.default.createDirectory(at: Config.presetsFolder, withIntermediateDirectories: true)
+        try preset().write(to: Config.presetURL(name), options: .atomic)
     }
 }

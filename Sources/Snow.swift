@@ -191,7 +191,9 @@ final class Snowfield {
         let longestGust = config.gustDurationSeconds.max() ?? 0
 
         let r = max(0, config.randomness)
-        for (index, l) in config.planes().enumerated() {
+        for (index, plane) in config.planes().enumerated() {
+            var l = plane
+            l.blur *= max(0, config.blur)
             let fall = max(1, l.fallSpeed * fx.speed)
             let size = max(1, l.size * config.size)
             let margin = size * (1 + l.sizeVariation) / 2 + 3 * (l.blur * (1 + r) + r)
@@ -228,7 +230,9 @@ final class Snowfield {
                     scale: scale,
                     custom: l.shape == "crystal" ? custom : nil)
                 cell.contentsScale = CGFloat(scale)
-                cell.birthRate = Float(l.flakesPerSecond * fx.density * width / 1000 / 3)
+                // ponytail: capped at 100 times a default layer in a blizzard, so a config or preset
+                // from elsewhere cannot flood the screen.
+                cell.birthRate = Float(min(2000, l.flakesPerSecond * fx.density * width / 1000 / 3))
                 cell.lifetime = Float(lifetime)
                 cell.velocity = CGFloat(hypot(wind, fall))
                 cell.velocityRange = CGFloat(fall * l.speedVariation)
