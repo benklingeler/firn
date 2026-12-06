@@ -6,8 +6,7 @@ import SwiftUI
 final class SettingsModel: ObservableObject {
     @Published var config: Config
     // Kept here because @State needs a compiler plugin that the Command Line Tools lack.
-    @Published var tab = "general"
-    @Published var layer = "mid"
+    @Published var tab = "snow"
     private var saving: AnyCancellable?
 
     init(config: Config, save: @escaping (Config) -> Void) {
@@ -19,129 +18,125 @@ final class SettingsModel: ObservableObject {
     }
 }
 
+/// A few controls that describe the look; most set several config values at once (see the
+/// extension in Config.swift). Everything finer stays in the config file.
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("Section", selection: $model.tab) {
-                ForEach(["general", "flakes", "wind", "layers"], id: \.self) { Text($0.capitalized) }
+                ForEach(["snow", "wind", "glow", "general"], id: \.self) { Text($0.capitalized) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
             .padding(.top, 12)
             Group { switch model.tab {
-            case "general": Form {
+            case "snow": Form {
                 Section {
                     Toggle("Snow", isOn: $model.config.enabled)
-                    Picker("Preset", selection: $model.config.preset) {
+                    Picker("Weather", selection: $model.config.preset) {
                         ForEach(Config.presetOrder, id: \.self) { Text($0.capitalized) }
                     }
                     .pickerStyle(.segmented)
-                    Picker("Placement", selection: $model.config.placement) {
-                        Text("Behind windows").tag("desktop")
-                        Text("Above everything").tag("above")
-                    }
                 }
-                Section("Glow of the wallpaper's lights") {
-                    slider("Strength", $model.config.bloom, 0...2)
-                    slider("Threshold", $model.config.bloomThreshold, 0.3...0.99,
-                           help: "How bright a spot must be to count as a light")
-                    slider("Radius", $model.config.bloomRadius, 2...40, digits: 0)
-                    slider("Flicker", $model.config.bloomFlicker, 0...1)
-                    slider("Colours flakes", $model.config.bloomTint, 0...1)
+                Section {
+                    slider("Amount", $model.config.density, 0...3, "Light", "Heavy")
+                    slider("Flake size", $model.config.size, 0.3...3, "Small", "Large")
+                    slider("Fall speed", $model.config.speed, 0.2...3, "Slow", "Fast")
+                    slider("Visibility", $model.config.opacity, 0...1, "Faint", "Bold")
+                    slider("Depth blur", $model.config.depthBlur, 0...2.5, "Sharp", "Soft",
+                           help: "How blurred the far and near flakes are")
+                }
+                Section {
+                    Picker("Flakes", selection: flakeStyle) {
+                        Text("Crystals").tag("crystals")
+                        Text("Dots").tag("dots")
+                        Text("Picture…").tag("picture")
+                    }
+                    .pickerStyle(.segmented)
+                    if model.config.flakeStyle == "picture" {
+                        LabeledContent("Picture") {
+                            Text(URL(fileURLWithPath: model.config.flakeImage).lastPathComponent)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .frame(maxWidth: 220, alignment: .trailing)
+                            Button("Choose…", action: chooseFlakeImage)
+                        }
+                    }
+                    ColorPicker("Colour", selection: tint, supportsOpacity: false)
+                }
+            }
+            case "wind": Form {
+                slider("Wind", $model.config.wind, -60...60, "Left", "Right")
+                slider("Gusts", $model.config.gusts, 0...1, "Calm", "Stormy",
+                       help: "How strong the gusts are and how often they come")
+                slider("Cursor push", $model.config.cursorPush, 0...3, "Off", "Strong",
+                       help: "How hard and how far flakes swerve away from the cursor")
+            }
+            case "glow": Form {
+                slider("Glow", $model.config.glow, 0...2, "Off", "Strong",
+                       help: "Brightness of the wallpaper's lights and how much they colour passing flakes")
+                slider("Size", $model.config.bloomRadius, 2...40, "Tight", "Wide")
+                slider("Lights", $model.config.lights, 0.01...0.7, "Few", "Many",
+                       help: "How bright a spot of the wallpaper must be to glow")
+                slider("Flicker", $model.config.bloomFlicker, 0...1, "Steady", "Lively")
+            }
+            default: Form {
+                Picker("Placement", selection: $model.config.placement) {
+                    Text("Behind windows").tag("desktop")
+                    Text("Above everything").tag("above")
                 }
                 Section("Pause") {
                     Toggle("In Low Power Mode", isOn: $model.config.pauseInLowPowerMode)
                     Toggle("With Reduce Motion", isOn: $model.config.respectReduceMotion)
                 }
-            }
-            case "flakes": Form {
                 Section {
-                    slider("Density", $model.config.density, 0...4)
-                    slider("Speed", $model.config.speed, 0.2...3)
-                    slider("Size", $model.config.size, 0.3...3)
-                    slider("Opacity", $model.config.opacity, 0...1)
-                }
-                Section {
-                    ColorPicker("Tint", selection: tint, supportsOpacity: false)
-                    slider("Tint variation", $model.config.tintVariation, 0...0.5)
-                    LabeledContent("Flake image") {
-                        TextField("Flake image", text: $model.config.flakeImage, prompt: Text("PNG path, empty for drawn crystals"))
-                            .labelsHidden()
-                        Button("Choose…", action: chooseFlakeImage)
+                    LabeledContent("Every single value") {
+                        Button("Open Config File") { NSWorkspace.shared.open(Config.url) }
                     }
-                }
-                Section("Depth") {
-                    Stepper("Planes between layers: \(model.config.depthSteps)", value: $model.config.depthSteps, in: 0...6)
-                    slider("Randomness", $model.config.randomness, 0...2)
-                }
-            }
-            case "wind": Form {
-                Section {
-                    slider("Wind", $model.config.wind, -60...60, digits: 0, help: "Points per second, positive blows right")
-                    slider("Gust strength", $model.config.gustStrength, 0...100, digits: 0)
-                }
-                Section("Seconds") {
-                    slider("Shortest calm", bound(\.gustEverySeconds, upper: false), 1...120, digits: 0)
-                    slider("Longest calm", bound(\.gustEverySeconds, upper: true), 1...120, digits: 0)
-                    slider("Shortest gust", bound(\.gustDurationSeconds, upper: false), 0.5...20, digits: 1)
-                    slider("Longest gust", bound(\.gustDurationSeconds, upper: true), 0.5...20, digits: 1)
-                }
-                Section("Cursor") {
-                    slider("Push", $model.config.cursorStrength, 0...3)
-                    slider("Reach", $model.config.cursorRadius, 20...300, digits: 0)
-                }
-            }
-            default: Form {
-                Picker("Layer", selection: $model.layer) {
-                    ForEach(Config.layerOrder, id: \.self) { Text($0.capitalized) }
-                }
-                .pickerStyle(.segmented)
-                Section {
-                    Picker("Shape", selection: plane.shape) {
-                        Text("Crystal").tag("crystal")
-                        Text("Dot").tag("dot")
-                    }
-                    slider("Size", plane.size, 1...60, digits: 0)
-                    slider("Size variation", plane.sizeVariation, 0...1)
-                    slider("Blur", plane.blur, 0...8, digits: 1)
-                    slider("Opacity", plane.opacity, 0...1)
-                }
-                Section {
-                    slider("Flakes per second", plane.flakesPerSecond, 0...30, digits: 1, help: "Per 1000 points of screen width")
-                    slider("Fall speed", plane.fallSpeed, 5...400, digits: 0)
-                    slider("Speed variation", plane.speedVariation, 0...0.9)
-                    slider("Tumble", plane.tumble, 0...3)
-                    slider("Wind factor", plane.windFactor, 0...3, help: "How strongly wind moves this layer")
+                    .help("Sizes, speeds and amounts per depth layer, gust timing, colour variation and more")
                 }
             }
             } }
             .formStyle(.grouped)
+            // As tall as its rows, so the window fits each section instead of scrolling.
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(width: 480, height: 540, alignment: .top)
+        .frame(width: 480)
     }
 
+    /// A slider between two named ends; the numbers behind it live in the config file.
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
-                        digits: Int = 2, help: String = "") -> some View {
+                        _ low: String, _ high: String, help: String = "") -> some View {
         LabeledContent(title) {
-            HStack {
+            HStack(spacing: 8) {
+                end(low, .trailing)
                 Slider(value: value, in: range) { Text(title) }
                     .labelsHidden()
-                    .frame(width: 220)
-                Text(value.wrappedValue.formatted(.number.precision(.fractionLength(digits))))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(width: 40, alignment: .trailing)
+                    .frame(width: 180)
+                end(high, .leading)
             }
         }
         .help(help)
     }
 
-    private var plane: Binding<LayerConfig> {
-        Binding(get: { model.config.layers[model.layer] ?? Config().layers[model.layer]! },
-                set: { model.config.layers[model.layer] = $0 })
+    private func end(_ name: String, _ alignment: Alignment) -> some View {
+        Text(name)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(width: 46, alignment: alignment)
+    }
+
+    private var flakeStyle: Binding<String> {
+        Binding(
+            get: { model.config.flakeStyle },
+            set: {
+                // The picture style needs a picture first; the panel opens after this update.
+                if $0 == "picture" { DispatchQueue.main.async(execute: chooseFlakeImage) } else { model.config.flakeStyle = $0 }
+            })
     }
 
     private var tint: Binding<Color> {
@@ -156,22 +151,11 @@ struct SettingsView: View {
             })
     }
 
-    /// One end of a [shortest, longest] pair; moving it past the other end drags that one along.
-    private func bound(_ pair: WritableKeyPath<Config, [Double]>, upper: Bool) -> Binding<Double> {
-        Binding(
-            get: {
-                let range = Config.range(model.config[keyPath: pair])
-                return upper ? range.upperBound : range.lowerBound
-            },
-            set: {
-                let range = Config.range(model.config[keyPath: pair])
-                model.config[keyPath: pair] = upper ? [min(range.lowerBound, $0), $0] : [$0, max(range.upperBound, $0)]
-            })
-    }
-
     private func chooseFlakeImage() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        if panel.runModal() == .OK, let url = panel.url { model.config.flakeImage = url.path }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.config.flakeImage = url.path
+        model.config.flakeStyle = "picture"
     }
 }

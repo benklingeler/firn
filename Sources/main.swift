@@ -142,7 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: settings)))
+            let content = NSHostingController(rootView: SettingsView(model: settings))
+            content.sizingOptions = [.preferredContentSize]
+            let window = NSWindow(contentViewController: content)
             window.title = "Snowfall"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false

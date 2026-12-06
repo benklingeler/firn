@@ -10,9 +10,9 @@ Builds `build/Snowfall.app`, copies it to `~/Applications` and starts it. `./bui
 
 ## Config
 
-**Settings…** in the menu bar menu opens a window with a control for every setting; changes apply as soon as the control rests.
+**Settings…** in the menu bar menu opens a window with a few controls that describe the look (amount, flake size, gusts from calm to stormy, glow and so on); changes apply as soon as the control rests. Most controls set several values of the config file at once: Gusts sets strength and frequency, Cursor push strength and reach, Glow brightness and flake colouring, Depth blur the blur of the far and near layers, Flakes the shapes of all layers.
 
-The window edits `~/.config/snowfall/config.json`, which is created on first launch and reloads within 2 seconds of saving by hand. The app keeps the file complete: missing keys are added with the defaults from `Sources/Config.swift`, unknown keys are removed.
+Every single value is in `~/.config/snowfall/config.json`, which is created on first launch and reloads within 2 seconds of saving by hand. The app keeps the file complete: missing keys are added with the defaults from `Sources/Config.swift`, unknown keys are removed.
 
 | Key | Meaning |
 |---|---|

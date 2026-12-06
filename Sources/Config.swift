@@ -175,3 +175,63 @@ struct Config: Codable, Equatable {
         "#" + [r, g, b].map { String(format: "%02X", Int((min(1, max(0, $0)) * 255).rounded())) }.joined()
     }
 }
+
+/// The controls of the settings window. Each sets several values at once, scaled around the
+/// defaults, and reads its position from the first of them, so the window needs no knowledge
+/// of the keys. Setting a control to the position it reads leaves the defaults unchanged.
+extension Config {
+    private static let standard = Config()
+
+    /// 0 calm ... 1 stormy: gusts get stronger and come more often.
+    var gusts: Double {
+        get { gustStrength / (2 * Config.standard.gustStrength) }
+        set {
+            gustStrength = newValue * 2 * Config.standard.gustStrength
+            gustEverySeconds = Config.standard.gustEverySeconds.map { $0 * pow(2, 1 - 2 * newValue) }
+        }
+    }
+
+    /// How hard the cursor pushes flakes away; it reaches further the harder it pushes. 0 = off.
+    var cursorPush: Double {
+        get { cursorStrength }
+        set {
+            cursorStrength = newValue
+            cursorRadius = Config.standard.cursorRadius * (2 + newValue) / 3
+        }
+    }
+
+    /// Glow of the wallpaper's lights; the stronger it is, the more it colours passing flakes. 0 = off.
+    var glow: Double {
+        get { bloom }
+        set {
+            bloom = newValue
+            bloomTint = min(1, newValue * Config.standard.bloomTint / Config.standard.bloom)
+        }
+    }
+
+    /// 0 few ... 1 many: how much of the wallpaper counts as a light.
+    var lights: Double {
+        get { 1 - bloomThreshold }
+        set { bloomThreshold = 1 - newValue }
+    }
+
+    /// Depth of field: the blur of the far and near flakes as a multiple of the defaults.
+    var depthBlur: Double {
+        get { (layers["near"]?.blur ?? 0) / Config.standard.layers["near"]!.blur }
+        set { for (name, layer) in Config.standard.layers { layers[name]?.blur = layer.blur * newValue } }
+    }
+
+    /// "crystals", "dots" or "picture" (the flake image, drawn in place of the crystals).
+    var flakeStyle: String {
+        get {
+            if !flakeImage.isEmpty { return "picture" }
+            return layers.values.allSatisfy { $0.shape == "dot" } ? "dots" : "crystals"
+        }
+        set {
+            if newValue != "picture" { flakeImage = "" }
+            for (name, layer) in Config.standard.layers {
+                layers[name]?.shape = newValue == "dots" ? "dot" : layer.shape
+            }
+        }
+    }
+}

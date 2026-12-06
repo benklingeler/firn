@@ -52,6 +52,35 @@ awkward.density = 1.0 / 3
 let awkwardObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(awkward)) as! [String: Any]
 assert(Config.lists(awkward, Config.json(awkwardObject)))
 
+// Settings window controls: each sets several values, and putting a control where it already
+// stands changes nothing.
+var simple = Config()
+simple.gusts = simple.gusts
+simple.cursorPush = simple.cursorPush
+simple.glow = simple.glow
+simple.lights = simple.lights
+simple.depthBlur = simple.depthBlur
+simple.flakeStyle = simple.flakeStyle
+assert(simple == Config())
+simple.gusts = 1
+assert(simple.gustStrength == 40 && simple.gustEverySeconds == [5, 15])
+simple.gusts = 0
+assert(simple.gustStrength == 0 && simple.gustEverySeconds == [20, 60])
+simple.cursorPush = 3
+assert(simple.cursorStrength == 3 && simple.cursorRadius == 150)
+simple.glow = 2
+assert(simple.bloom == 2 && simple.bloomTint == 1)
+simple.depthBlur = 2
+assert(simple.layers["near"]?.blur == 5 && simple.layers["far"]?.blur == 1.2 && simple.layers["mid"]?.blur == 0)
+assert(simple.flakeStyle == "crystals")
+simple.flakeStyle = "dots"
+assert(simple.flakeStyle == "dots" && simple.layers.values.allSatisfy { $0.shape == "dot" })
+simple.flakeImage = "~/flake.png"
+simple.flakeStyle = "picture"
+assert(simple.flakeStyle == "picture" && simple.layers["near"]?.shape == "crystal")
+simple.flakeStyle = "crystals"
+assert(simple.flakeImage.isEmpty && simple.layers["far"]?.shape == "dot")
+
 // Bloom: each white spot on dark grey glows in a picture of its own, around that spot only,
 // and grey alone does not glow.
 func picture(spots: [Int], background: CGFloat = 0.5) -> CGImage {
