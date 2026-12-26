@@ -15,12 +15,11 @@ if [ ! -e "$icon" ] || [ brand/main.swift -nt "$icon" ] || [ Sources/Brand.swift
   iconutil -c icns build/AppIcon.iconset -o "$icon"
 fi
 
-swiftc "${flags[@]}" Sources/Config.swift Sources/Bloom.swift Tests/main.swift -o build/config-check
-build/config-check
+scripts/test.sh
 
 cp Info.plist "$app/Contents/Info.plist"
-# The version (CFBundleShortVersionString) is set by hand in Info.plist; the build number counts
-# the commits, so About shows which state of the code is running.
+# The version (CFBundleShortVersionString) in Info.plist comes from scripts/prepare-release.sh; the
+# build number counts the commits, so About shows which state of the code is running.
 plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD 2>/dev/null || echo 1)" "$app/Contents/Info.plist"
 swiftc "${flags[@]}" -O Sources/*.swift -o "$app/Contents/MacOS/Firn"
 codesign --force --sign - "$app"
