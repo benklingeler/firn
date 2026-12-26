@@ -19,8 +19,9 @@ enum Bloom {
         case .center: scale = 1 / pixelsPerPoint
         }
         let size = CGSize(width: image.width * scale, height: image.height * scale)
-        return CGRect(x: (screen.width - size.width) / 2, y: (screen.height - size.height) / 2,
-                      width: size.width, height: size.height)
+        return CGRect(
+            x: (screen.width - size.width) / 2, y: (screen.height - size.height) / 2,
+            width: size.width, height: size.height)
     }
 
     /// Finds the light sources of `image` (pixels whose strongest channel is above `threshold`,
@@ -47,9 +48,11 @@ enum Bloom {
         let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
         let opaque = CGImageAlphaInfo.noneSkipLast.rawValue
         guard groups > 0,
-              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: srgb, bitmapInfo: opaque),
-              let data = ctx.data else { return [] }
+            let ctx = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                space: srgb, bitmapInfo: opaque),
+            let data = ctx.data
+        else { return [] }
         ctx.interpolationQuality = .high
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         var lights = [UInt8](UnsafeBufferPointer(start: data.bindMemory(to: UInt8.self, capacity: w * h * 4), count: w * h * 4))
@@ -139,9 +142,10 @@ enum Bloom {
                 own[i + 3] = strongest
             }
             return CGDataProvider(data: Data(own) as CFData).flatMap {
-                CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: srgb,
-                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                        provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+                CGImage(
+                    width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: srgb,
+                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                    provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
             }
         }
     }

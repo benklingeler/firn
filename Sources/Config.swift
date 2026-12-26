@@ -1,16 +1,16 @@
 import Foundation
 
 struct LayerConfig: Codable, Equatable {
-    var shape: String            // "crystal" or "dot"
-    var size: Double             // diameter in points
-    var sizeVariation: Double    // 0...1, random +/- share of size
-    var fallSpeed: Double        // points per second
-    var speedVariation: Double   // 0...1
+    var shape: String  // "crystal" or "dot"
+    var size: Double  // diameter in points
+    var sizeVariation: Double  // 0...1, random +/- share of size
+    var fallSpeed: Double  // points per second
+    var speedVariation: Double  // 0...1
     var flakesPerSecond: Double  // per 1000 points of screen width
-    var blur: Double             // blur radius in points (depth of field)
-    var opacity: Double          // 0...1, multiplied with the global opacity
-    var tumble: Double           // max spin in radians per second
-    var windFactor: Double       // how strongly wind moves this layer (parallax)
+    var blur: Double  // blur radius in points (depth of field)
+    var opacity: Double  // 0...1, multiplied with the global opacity
+    var tumble: Double  // max spin in radians per second
+    var windFactor: Double  // how strongly wind moves this layer (parallax)
 
     /// A depth plane between self (t = 0) and other (t = 1), each value nudged at random.
     func blend(_ other: LayerConfig, _ t: Double, randomness r: Double) -> LayerConfig {
@@ -33,39 +33,42 @@ struct LayerConfig: Codable, Equatable {
 
 struct Config: Codable, Equatable {
     var enabled = true
-    var weather = "steady"       // "flurry", "steady" or "blizzard"
+    var weather = "steady"  // "flurry", "steady" or "blizzard"
     var density = 1.0
     var speed = 1.0
     var size = 1.0
-    var blur = 1.0               // multiplies the blur of every layer
-    var wind = 10.0              // points per second, positive blows right
+    var blur = 1.0  // multiplies the blur of every layer
+    var wind = 10.0  // points per second, positive blows right
     var gustStrength = 20.0
     var gustEverySeconds = [10.0, 30.0]
     var gustDurationSeconds = [3.0, 7.0]
     var opacity = 0.8
     var tint = "#E8F0FF"
     var tintVariation = 0.1
-    var depthSteps = 2           // extra depth planes between far/mid and mid/near
-    var randomness = 1.0         // 0 = exact values, 2 = twice the random spread
-    var cursorStrength = 1.0     // how hard flakes swerve away from the cursor, 0 = off
-    var cursorRadius = 90.0      // points
-    var bloom = 0.8              // glow around the wallpaper's light sources, 0 = off
-    var bloomThreshold = 0.8     // 0...1, how bright a pixel must be to count as a light
-    var bloomRadius = 12.0       // points; the outer halo is four times as wide
-    var bloomFlicker = 0.6       // 0...1, how far each light dims on its own rhythm, 0 = steady
-    var bloomTint = 0.5          // 0...1, how much the lights colour the flakes passing them
-    var placement = "desktop"    // "desktop" (behind windows) or "above" (over everything)
+    var depthSteps = 2  // extra depth planes between far/mid and mid/near
+    var randomness = 1.0  // 0 = exact values, 2 = twice the random spread
+    var cursorStrength = 1.0  // how hard flakes swerve away from the cursor, 0 = off
+    var cursorRadius = 90.0  // points
+    var bloom = 0.8  // glow around the wallpaper's light sources, 0 = off
+    var bloomThreshold = 0.8  // 0...1, how bright a pixel must be to count as a light
+    var bloomRadius = 12.0  // points; the outer halo is four times as wide
+    var bloomFlicker = 0.6  // 0...1, how far each light dims on its own rhythm, 0 = steady
+    var bloomTint = 0.5  // 0...1, how much the lights colour the flakes passing them
+    var placement = "desktop"  // "desktop" (behind windows) or "above" (over everything)
     var pauseInLowPowerMode = true
     var respectReduceMotion = true
-    var flakeImage = ""          // optional PNG path used for crystal layers
+    var flakeImage = ""  // optional PNG path used for crystal layers
     // Any number of layers under any names; the three below are only the defaults.
     var layers: [String: LayerConfig] = [
-        "far": LayerConfig(shape: "dot", size: 5, sizeVariation: 0.6, fallSpeed: 35, speedVariation: 0.35,
-                           flakesPerSecond: 8, blur: 0.6, opacity: 0.75, tumble: 0, windFactor: 0.5),
-        "mid": LayerConfig(shape: "crystal", size: 11, sizeVariation: 0.5, fallSpeed: 70, speedVariation: 0.3,
-                           flakesPerSecond: 6, blur: 0, opacity: 0.9, tumble: 0.6, windFactor: 1),
-        "near": LayerConfig(shape: "crystal", size: 24, sizeVariation: 0.45, fallSpeed: 150, speedVariation: 0.25,
-                            flakesPerSecond: 0.8, blur: 2.5, opacity: 0.85, tumble: 0.4, windFactor: 1.8),
+        "far": LayerConfig(
+            shape: "dot", size: 5, sizeVariation: 0.6, fallSpeed: 35, speedVariation: 0.35,
+            flakesPerSecond: 8, blur: 0.6, opacity: 0.75, tumble: 0, windFactor: 0.5),
+        "mid": LayerConfig(
+            shape: "crystal", size: 11, sizeVariation: 0.5, fallSpeed: 70, speedVariation: 0.3,
+            flakesPerSecond: 6, blur: 0, opacity: 0.9, tumble: 0.6, windFactor: 1),
+        "near": LayerConfig(
+            shape: "crystal", size: 24, sizeVariation: 0.45, fallSpeed: 150, speedVariation: 0.25,
+            flakesPerSecond: 0.8, blur: 2.5, opacity: 0.85, tumble: 0.4, windFactor: 1.8),
     ]
 
     /// Far to near: the configured layers plus `depthSteps` randomized planes between each pair.
@@ -128,9 +131,10 @@ struct Config: Codable, Equatable {
         if user["weather"] == nil { user["weather"] = user["preset"] }
         var merged = merge(defaults, user)
         if let own = user["layers"] as? [String: Any], let standard = defaults["layers"] as? [String: [String: Any]] {
-            merged["layers"] = Dictionary(uniqueKeysWithValues: own.map { name, layer in
-                (name, merge(standard[name] ?? standard["mid"]!, layer as? [String: Any] ?? [:]))
-            })
+            merged["layers"] = Dictionary(
+                uniqueKeysWithValues: own.map { name, layer in
+                    (name, merge(standard[name] ?? standard["mid"]!, layer as? [String: Any] ?? [:]))
+                })
         }
         return try JSONDecoder().decode(Config.self, from: JSONSerialization.data(withJSONObject: merged))
     }
@@ -161,14 +165,15 @@ struct Config: Codable, Equatable {
     /// Whether the file `data` holds exactly the settings of `config`: none missing, none unknown.
     static func lists(_ config: Config, _ data: Data) -> Bool {
         guard let file = try? JSONSerialization.jsonObject(with: data) as? NSDictionary,
-              let full = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? NSDictionary
+            let full = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? NSDictionary
         else { return false }
         return file == full
     }
 
     static func write(_ config: Config) {
         guard let data = try? JSONEncoder().encode(config),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? json(object).write(to: url, options: .atomic)
     }
@@ -285,7 +290,7 @@ extension Config {
     /// This config with the look of a preset file; throws when the file is not a preset.
     func applying(preset: Data) throws -> Config {
         guard var look = try JSONSerialization.jsonObject(with: preset) as? [String: Any],
-              let mine = try JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as? [String: Any]
+            let mine = try JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as? [String: Any]
         else { throw CocoaError(.propertyListReadCorrupt) }
         Config.ownKeys.forEach { look[$0] = mine[$0] }
         return try Config.decode(JSONSerialization.data(withJSONObject: look))
