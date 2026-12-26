@@ -37,165 +37,183 @@ struct SettingsView: View {
             .labelsHidden()
             .fixedSize()
             .padding(.top, 12)
-            Group { switch model.tab {
-            case "snow": Form {
-                Section {
-                    Toggle("Snow", isOn: $model.config.enabled)
-                    Picker("Weather", selection: $model.config.weather) {
-                        ForEach(Config.weatherOrder, id: \.self) { Text($0.capitalized) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                Section {
-                    slider("Amount", $model.config.density, 0...3, "Light", "Heavy")
-                    slider("Flake size", $model.config.size, 0.3...3, "Small", "Large")
-                    slider("Fall speed", $model.config.speed, 0.2...3, "Slow", "Fast")
-                    slider("Visibility", $model.config.opacity, 0...1, "Faint", "Bold")
-                    slider("Depth blur", $model.config.blur, 0...2.5, "Sharp", "Soft",
-                           help: "How blurred the layers are, on top of each layer's own blur")
-                }
-                Section {
-                    Picker("Flakes", selection: flakeStyle) {
-                        Text("Crystals").tag("crystals")
-                        Text("Dots").tag("dots")
-                        Text("Picture…").tag("picture")
-                    }
-                    .pickerStyle(.segmented)
-                    if model.config.flakeStyle == "picture" {
-                        LabeledContent("Picture") {
-                            Text(URL(fileURLWithPath: model.config.flakeImage).lastPathComponent)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .frame(maxWidth: 220, alignment: .trailing)
-                            Button("Choose…", action: chooseFlakeImage)
-                        }
-                    }
-                    ColorPicker("Colour", selection: tint, supportsOpacity: false)
-                }
-            }
-            case "layers": Form {
-                LabeledContent("Layer") {
-                    HStack {
-                        if !model.config.layers.isEmpty {
-                            Picker("Layer", selection: layer) {
-                                ForEach(model.config.layerNames, id: \.self) { Text($0.capitalized) }
+            Group {
+                switch model.tab {
+                case "snow":
+                    Form {
+                        Section {
+                            Toggle("Snow", isOn: $model.config.enabled)
+                            Picker("Weather", selection: $model.config.weather) {
+                                ForEach(Config.weatherOrder, id: \.self) { Text($0.capitalized) }
                             }
-                            .labelsHidden()
-                            .frame(maxWidth: 220, alignment: .trailing)
+                            .pickerStyle(.segmented)
                         }
-                        Button(action: addLayer) { icon("plus") }
-                            .accessibilityLabel("Add layer")
-                            .help("Add a copy of this layer")
-                        Button(action: removeLayer) { icon("minus") }
-                            .accessibilityLabel("Remove layer")
-                            .help("Remove this layer")
-                            .disabled(model.config.layers.count < 2)
-                    }
-                }
-                .help("Listed from far to near: layers with larger flakes are drawn in front")
-                if !model.config.layers.isEmpty {
-                    Section {
-                        Picker("Shape", selection: plane.shape) {
-                            Text("Crystal").tag("crystal")
-                            Text("Dot").tag("dot")
+                        Section {
+                            slider("Amount", $model.config.density, 0...3, "Light", "Heavy")
+                            slider("Flake size", $model.config.size, 0.3...3, "Small", "Large")
+                            slider("Fall speed", $model.config.speed, 0.2...3, "Slow", "Fast")
+                            slider("Visibility", $model.config.opacity, 0...1, "Faint", "Bold")
+                            slider(
+                                "Depth blur", $model.config.blur, 0...2.5, "Sharp", "Soft",
+                                help: "How blurred the layers are, on top of each layer's own blur")
                         }
-                        .pickerStyle(.segmented)
-                        slider("Size", plane.size, 1...60, "Small", "Large")
-                        slider("Amount", plane.flakesPerSecond, 0...30, "Few", "Many")
-                        slider("Fall speed", plane.fallSpeed, 5...400, "Slow", "Fast")
-                        slider("Blur", plane.blur, 0...8, "Sharp", "Soft")
-                        slider("Visibility", plane.opacity, 0...1, "Faint", "Bold")
-                        slider("Wind effect", plane.windFactor, 0...3, "None", "Strong",
-                               help: "How strongly wind and cursor move this layer")
-                        slider("Spin", plane.tumble, 0...3, "Still", "Fast")
-                    }
-                }
-            }
-            case "wind": Form {
-                slider("Wind", $model.config.wind, -60...60, "Left", "Right")
-                slider("Gusts", $model.config.gusts, 0...1, "Calm", "Stormy",
-                       help: "How strong the gusts are and how often they come")
-                slider("Cursor push", $model.config.cursorPush, 0...3, "Off", "Strong",
-                       help: "How hard and how far flakes swerve away from the cursor")
-            }
-            case "glow": Form {
-                slider("Glow", $model.config.glow, 0...2, "Off", "Strong",
-                       help: "Brightness of the wallpaper's lights and how much they colour passing flakes")
-                slider("Size", $model.config.bloomRadius, 2...40, "Tight", "Wide")
-                slider("Lights", $model.config.lights, 0.01...0.7, "Few", "Many",
-                       help: "How bright a spot of the wallpaper must be to glow")
-                slider("Flicker", $model.config.bloomFlicker, 0...1, "Steady", "Lively")
-            }
-            case "presets": Form {
-                Section {
-                    if model.presets.isEmpty {
-                        Text("No presets yet").foregroundStyle(.secondary)
-                    }
-                    ForEach(model.presets, id: \.self) { name in
-                        LabeledContent {
-                            HStack(spacing: 12) {
-                                // ponytail: reads the preset file on every redraw of this tab; fine for a handful.
-                                if model.config.applying(presetNamed: name) == model.config {
-                                    Label("In use", systemImage: "checkmark").foregroundStyle(.secondary)
-                                } else {
-                                    Button("Use") { use(name) }
+                        Section {
+                            Picker("Flakes", selection: flakeStyle) {
+                                Text("Crystals").tag("crystals")
+                                Text("Dots").tag("dots")
+                                Text("Picture…").tag("picture")
+                            }
+                            .pickerStyle(.segmented)
+                            if model.config.flakeStyle == "picture" {
+                                LabeledContent("Picture") {
+                                    Text(URL(fileURLWithPath: model.config.flakeImage).lastPathComponent)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                        .frame(maxWidth: 220, alignment: .trailing)
+                                    Button("Choose…", action: chooseFlakeImage)
                                 }
-                                ShareLink(item: Config.presetURL(name)) { icon("square.and.arrow.up") }
-                                    .buttonStyle(.borderless)
-                                    .accessibilityLabel("Share \(name)")
-                                    .help("Share this preset as a file")
-                                Button { trash(name) } label: { icon("trash") }
-                                    .buttonStyle(.borderless)
-                                    .accessibilityLabel("Delete \(name)")
-                                    .help("Move this preset to the Trash")
                             }
-                        } label: {
-                            Text(name).lineLimit(1).truncationMode(.middle)
+                            ColorPicker("Colour", selection: tint, supportsOpacity: false)
+                        }
+                    }
+                case "layers":
+                    Form {
+                        LabeledContent("Layer") {
+                            HStack {
+                                if !model.config.layers.isEmpty {
+                                    Picker("Layer", selection: layer) {
+                                        ForEach(model.config.layerNames, id: \.self) { Text($0.capitalized) }
+                                    }
+                                    .labelsHidden()
+                                    .frame(maxWidth: 220, alignment: .trailing)
+                                }
+                                Button(action: addLayer) { icon("plus") }
+                                    .accessibilityLabel("Add layer")
+                                    .help("Add a copy of this layer")
+                                Button(action: removeLayer) { icon("minus") }
+                                    .accessibilityLabel("Remove layer")
+                                    .help("Remove this layer")
+                                    .disabled(model.config.layers.count < 2)
+                            }
+                        }
+                        .help("Listed from far to near: layers with larger flakes are drawn in front")
+                        if !model.config.layers.isEmpty {
+                            Section {
+                                Picker("Shape", selection: plane.shape) {
+                                    Text("Crystal").tag("crystal")
+                                    Text("Dot").tag("dot")
+                                }
+                                .pickerStyle(.segmented)
+                                slider("Size", plane.size, 1...60, "Small", "Large")
+                                slider("Amount", plane.flakesPerSecond, 0...30, "Few", "Many")
+                                slider("Fall speed", plane.fallSpeed, 5...400, "Slow", "Fast")
+                                slider("Blur", plane.blur, 0...8, "Sharp", "Soft")
+                                slider("Visibility", plane.opacity, 0...1, "Faint", "Bold")
+                                slider(
+                                    "Wind effect", plane.windFactor, 0...3, "None", "Strong",
+                                    help: "How strongly wind and cursor move this layer")
+                                slider("Spin", plane.tumble, 0...3, "Still", "Fast")
+                            }
+                        }
+                    }
+                case "wind":
+                    Form {
+                        slider("Wind", $model.config.wind, -60...60, "Left", "Right")
+                        slider(
+                            "Gusts", $model.config.gusts, 0...1, "Calm", "Stormy",
+                            help: "How strong the gusts are and how often they come")
+                        slider(
+                            "Cursor push", $model.config.cursorPush, 0...3, "Off", "Strong",
+                            help: "How hard and how far flakes swerve away from the cursor")
+                    }
+                case "glow":
+                    Form {
+                        slider(
+                            "Glow", $model.config.glow, 0...2, "Off", "Strong",
+                            help: "Brightness of the wallpaper's lights and how much they colour passing flakes")
+                        slider("Size", $model.config.bloomRadius, 2...40, "Tight", "Wide")
+                        slider(
+                            "Lights", $model.config.lights, 0.01...0.7, "Few", "Many",
+                            help: "How bright a spot of the wallpaper must be to glow")
+                        slider("Flicker", $model.config.bloomFlicker, 0...1, "Steady", "Lively")
+                    }
+                case "presets":
+                    Form {
+                        Section {
+                            if model.presets.isEmpty {
+                                Text("No presets yet").foregroundStyle(.secondary)
+                            }
+                            ForEach(model.presets, id: \.self) { name in
+                                LabeledContent {
+                                    HStack(spacing: 12) {
+                                        // ponytail: reads the preset file on every redraw of this tab; fine for a handful.
+                                        if model.config.applying(presetNamed: name) == model.config {
+                                            Label("In use", systemImage: "checkmark").foregroundStyle(.secondary)
+                                        } else {
+                                            Button("Use") { use(name) }
+                                        }
+                                        ShareLink(item: Config.presetURL(name)) { icon("square.and.arrow.up") }
+                                            .buttonStyle(.borderless)
+                                            .accessibilityLabel("Share \(name)")
+                                            .help("Share this preset as a file")
+                                        Button {
+                                            trash(name)
+                                        } label: {
+                                            icon("trash")
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityLabel("Delete \(name)")
+                                        .help("Move this preset to the Trash")
+                                    }
+                                } label: {
+                                    Text(name).lineLimit(1).truncationMode(.middle)
+                                }
+                            }
+                        }
+                        Section {
+                            LabeledContent("Save current look") {
+                                TextField("Preset name", text: $model.presetName, prompt: Text("Name"))
+                                    .labelsHidden()
+                                    .textFieldStyle(.roundedBorder)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(width: 170)
+                                    .onSubmit(savePreset)
+                                Button("Save", action: savePreset)
+                                    .disabled(Config.presetName(model.presetName).isEmpty)
+                            }
+                            .help("The look without this Mac's own settings: snow on or off, placement and pausing")
+                            LabeledContent("Preset from a file") {
+                                Button("Import…", action: importPreset)
+                            }
+                            LabeledContent("Preset files") {
+                                Button("Show in Finder", action: showPresets)
+                            }
+                        }
+                    }
+                default:
+                    Form {
+                        Picker("Placement", selection: $model.config.placement) {
+                            Text("Behind windows").tag("desktop")
+                            Text("Above everything").tag("above")
+                        }
+                        Section("Pause") {
+                            Toggle("In Low Power Mode", isOn: $model.config.pauseInLowPowerMode)
+                            Toggle("With Reduce Motion", isOn: $model.config.respectReduceMotion)
+                        }
+                        Section {
+                            LabeledContent("Every single value") {
+                                Button("Open Config File") { NSWorkspace.shared.open(Config.url) }
+                            }
+                            .help("Gust timing, colour variation, depth planes, variation per layer and more")
+                            LabeledContent("All settings") {
+                                Button("Reset to Defaults…", action: reset)
+                            }
+                            LabeledContent("Version", value: Config.version)
                         }
                     }
                 }
-                Section {
-                    LabeledContent("Save current look") {
-                        TextField("Preset name", text: $model.presetName, prompt: Text("Name"))
-                            .labelsHidden()
-                            .textFieldStyle(.roundedBorder)
-                            .multilineTextAlignment(.leading)
-                            .frame(width: 170)
-                            .onSubmit(savePreset)
-                        Button("Save", action: savePreset)
-                            .disabled(Config.presetName(model.presetName).isEmpty)
-                    }
-                    .help("The look without this Mac's own settings: snow on or off, placement and pausing")
-                    LabeledContent("Preset from a file") {
-                        Button("Import…", action: importPreset)
-                    }
-                    LabeledContent("Preset files") {
-                        Button("Show in Finder", action: showPresets)
-                    }
-                }
             }
-            default: Form {
-                Picker("Placement", selection: $model.config.placement) {
-                    Text("Behind windows").tag("desktop")
-                    Text("Above everything").tag("above")
-                }
-                Section("Pause") {
-                    Toggle("In Low Power Mode", isOn: $model.config.pauseInLowPowerMode)
-                    Toggle("With Reduce Motion", isOn: $model.config.respectReduceMotion)
-                }
-                Section {
-                    LabeledContent("Every single value") {
-                        Button("Open Config File") { NSWorkspace.shared.open(Config.url) }
-                    }
-                    .help("Gust timing, colour variation, depth planes, variation per layer and more")
-                    LabeledContent("All settings") {
-                        Button("Reset to Defaults…", action: reset)
-                    }
-                    LabeledContent("Version", value: Config.version)
-                }
-            }
-            } }
             .formStyle(.grouped)
             // As tall as its rows, so the window fits each section instead of scrolling.
             .fixedSize(horizontal: false, vertical: true)
@@ -204,8 +222,10 @@ struct SettingsView: View {
     }
 
     /// A slider between two named ends; the numbers behind it live in the config file.
-    private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
-                        _ low: String, _ high: String, help: String = "") -> some View {
+    private func slider(
+        _ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
+        _ low: String, _ high: String, help: String = ""
+    ) -> some View {
         LabeledContent(title) {
             HStack(spacing: 8) {
                 end(low, .trailing)
@@ -293,8 +313,9 @@ struct SettingsView: View {
     }
 
     private var plane: Binding<LayerConfig> {
-        Binding(get: { model.config.layers[chosenLayer] ?? Config().layers["mid"]! },
-                set: { if model.config.layers[chosenLayer] != nil { model.config.layers[chosenLayer] = $0 } })
+        Binding(
+            get: { model.config.layers[chosenLayer] ?? Config().layers["mid"]! },
+            set: { if model.config.layers[chosenLayer] != nil { model.config.layers[chosenLayer] = $0 } })
     }
 
     private func addLayer() {
@@ -321,7 +342,9 @@ struct SettingsView: View {
     private func savePreset() {
         let name = Config.presetName(model.presetName)
         guard !name.isEmpty else { return }
-        if model.presets.contains(name), !confirmed("Replace the preset \"\(name)\"?", "It takes on the current look.", "Replace") { return }
+        if model.presets.contains(name), !confirmed("Replace the preset \"\(name)\"?", "It takes on the current look.", "Replace") {
+            return
+        }
         do {
             try model.config.save(presetNamed: name)
             model.presetName = ""
@@ -351,7 +374,10 @@ struct SettingsView: View {
             let file = try Data(contentsOf: url)
             let look = try model.config.applying(preset: file)
             if model.presets.contains(name), url != Config.presetURL(name),
-               !confirmed("Replace the preset \"\(name)\"?", "A preset of that name exists already.", "Replace") { return }
+                !confirmed("Replace the preset \"\(name)\"?", "A preset of that name exists already.", "Replace")
+            {
+                return
+            }
             try FileManager.default.createDirectory(at: Config.presetsFolder, withIntermediateDirectories: true)
             if url != Config.presetURL(name) { try file.write(to: Config.presetURL(name), options: .atomic) }
             model.config = look

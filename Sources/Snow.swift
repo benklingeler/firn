@@ -7,9 +7,12 @@ enum Flakes {
     static func image(shape: String, diameter: Double, blur: Double, scale: Double, custom: CGImage?) -> CGImage? {
         let pad = ceil(3 * blur * scale) + 2
         let side = Int(ceil(diameter * scale + 2 * pad))
-        guard let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        guard
+            let ctx = CGContext(
+                data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
         let r = CGFloat(diameter * scale / 2)
         ctx.translateBy(x: CGFloat(side) / 2, y: CGFloat(side) / 2)
 
@@ -118,19 +121,22 @@ final class Snowfield {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var (frame, glows, spills) = (CGRect.zero, [CGImage](), [CGImage]())
             if let wallpaper = url.flatMap({ NSImage(contentsOf: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }) {
-                frame = Bloom.frame(of: CGSize(width: wallpaper.width, height: wallpaper.height), on: bounds,
-                                    scaling, pixelsPerPoint: pixelsPerPoint)
+                frame = Bloom.frame(
+                    of: CGSize(width: wallpaper.width, height: wallpaper.height), on: bounds,
+                    scaling, pixelsPerPoint: pixelsPerPoint)
                 // ponytail: 6 groups of lights, each one layer on its own rhythm. More groups make
                 // neighbouring lights more independent at one more full-screen layer each.
                 let radius = bloom.radius / (Double(frame.width) / Double(wallpaper.width))
-                glows = Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius,
-                                    intensity: bloom.strength, groups: 6)
+                glows = Bloom.glows(
+                    of: wallpaper, threshold: bloom.threshold, radius: radius,
+                    intensity: bloom.strength, groups: 6)
                 // The lights colour flakes well beyond their halo, so the tint uses a wider, stronger
                 // spill. ponytail: 4x radius and 8x intensity, tuned on renders of a night wallpaper;
                 // the lights group the same way, so spill and glow pair up by index and flicker together.
                 if bloom.tint > 0 {
-                    spills = Bloom.glows(of: wallpaper, threshold: bloom.threshold, radius: radius * 4,
-                                         intensity: bloom.strength * 8, groups: 6)
+                    spills = Bloom.glows(
+                        of: wallpaper, threshold: bloom.threshold, radius: radius * 4,
+                        intensity: bloom.strength * 8, groups: 6)
                 }
             } else if let url {
                 NSLog("Firn: wallpaper not readable, no glow: \(url.path)")
@@ -170,7 +176,8 @@ final class Snowfield {
     }
 
     func apply(_ config: Config) {
-        window.level = config.placement == "above"
+        window.level =
+            config.placement == "above"
             ? .screenSaver
             // Just under the desktop icons, so it also covers wallpaper apps.
             : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1)
@@ -185,7 +192,9 @@ final class Snowfield {
         let scale = Double(screen.backingScaleFactor)
         let fx = config.effective
         let tint = Config.rgb(config.tint)
-        let custom = config.flakeImage.isEmpty ? nil
+        let custom =
+            config.flakeImage.isEmpty
+            ? nil
             : NSImage(contentsOfFile: (config.flakeImage as NSString).expandingTildeInPath)?
                 .cgImage(forProposedRect: nil, context: nil, hints: nil)
         let longestGust = config.gustDurationSeconds.max() ?? 0
@@ -250,7 +259,8 @@ final class Snowfield {
             }
 
             if config.cursorStrength > 0,
-               let repeller = Self.repeller(strength: config.cursorStrength * l.windFactor, radius: config.cursorRadius) {
+                let repeller = Self.repeller(strength: config.cursorStrength * l.windFactor, radius: config.cursorRadius)
+            {
                 emitter.setValue([repeller], forKey: "emitterBehaviors")
             }
 
@@ -265,8 +275,8 @@ final class Snowfield {
     private static func repeller(strength: Double, radius: Double) -> NSObject? {
         let selector = NSSelectorFromString("behaviorWithType:")
         guard let type = NSClassFromString("CAEmitterBehavior") as AnyObject?,
-              type.responds(to: selector),
-              let behavior = type.perform(selector, with: "attractor")?.takeUnretainedValue() as? NSObject
+            type.responds(to: selector),
+            let behavior = type.perform(selector, with: "attractor")?.takeUnretainedValue() as? NSObject
         else { return nil }
         behavior.setValue("cursor", forKey: "name")
         behavior.setValue(false, forKey: "enabled")
@@ -309,8 +319,10 @@ final class Snowfield {
         let envelope = (0...steps).map { pow(sin(.pi * Double($0) / Double(steps)), 2) }
         for m in motion {
             let winds = envelope.map { (base + extra * $0) * m.windFactor }
-            for (key, values) in [("emissionLongitude", winds.map { Self.angle(wind: $0, fall: m.fall) }),
-                                  ("velocity", winds.map { hypot($0, m.fall) })] {
+            for (key, values) in [
+                ("emissionLongitude", winds.map { Self.angle(wind: $0, fall: m.fall) }),
+                ("velocity", winds.map { hypot($0, m.fall) }),
+            ] {
                 for name in m.cells {
                     let animation = CAKeyframeAnimation(keyPath: "emitterCells.\(name).\(key)")
                     animation.values = values

@@ -46,12 +46,15 @@ struct Seeded: RandomNumberGenerator {
 
 /// A snowy hillside at night in the brand colours, with a moon, a cabin and lamps as light sources.
 func nightScene(_ size: CGSize, scale: CGFloat) -> CGImage {
-    let ctx = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8,
-                        bytesPerRow: 0, space: srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    let ctx = CGContext(
+        data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8,
+        bytesPerRow: 0, space: srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
     ctx.scaleBy(x: scale, y: scale)
     let (w, h, u) = (size.width, size.height, size.height / 956)
     var random = Seeded(state: 7)
-    let (trees, farTrees, snow, farSnow, horizon): (UInt32, UInt32, UInt32, UInt32, UInt32) = (0x091122, 0x101C3B, 0x34497F, 0x273A6C, 0x22376B)
+    let (trees, farTrees, snow, farSnow, horizon): (UInt32, UInt32, UInt32, UInt32, UInt32) = (
+        0x091122, 0x101C3B, 0x34497F, 0x273A6C, 0x22376B
+    )
     func fill(_ hex: UInt32, _ alpha: CGFloat = 1) { ctx.setFillColor(Brand.color(hex, alpha: alpha)) }
     func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
         ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
@@ -159,8 +162,9 @@ func light(_ field: Snowfield, from scene: CGImage, _ config: Config) {
 
 /// A bitmap of the scene with the snow window drawn over it, as the desktop would show them.
 func canvas(width: Int, height: Int) -> CGContext {
-    CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: srgb,
-              bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)!
+    CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: srgb,
+        bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)!
 }
 
 var keep: [Any] = []
@@ -225,9 +229,11 @@ if mode == "settings" {
         try! FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
         let (ffmpeg, pipe) = (Process(), Pipe())
         ffmpeg.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        ffmpeg.arguments = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr0",
-                            "-s", "\(width)x\(height)", "-r", "\(Int(fps))", "-i", "-",
-                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", out.path]
+        ffmpeg.arguments = [
+            "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr0",
+            "-s", "\(width)x\(height)", "-r", "\(Int(fps))", "-i", "-",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", out.path,
+        ]
         ffmpeg.standardInput = pipe
         try! ffmpeg.run()
 

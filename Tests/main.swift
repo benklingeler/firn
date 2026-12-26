@@ -122,9 +122,10 @@ assert(Config.presetName("a/b") == "a-b")
 // Bloom: each white spot on dark grey glows in a picture of its own, around that spot only,
 // and grey alone does not glow.
 func picture(spots: [Int], background: CGFloat = 0.5) -> CGImage {
-    let ctx = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
-                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let ctx = CGContext(
+        data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.setFillColor(CGColor(gray: background, alpha: 1))
     ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
     ctx.setFillColor(CGColor(gray: 1, alpha: 1))

@@ -17,8 +17,9 @@ func glow(_ ctx: CGContext, _ x: CGFloat, _ y: CGFloat, radius: CGFloat, _ hex: 
 
 /// The icon on Apple's 1024 grid: an 824 tile with continuous corners and the template's shadow.
 func icon(side: Int) -> CGImage {
-    let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let ctx = CGContext(
+        data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     let scale = CGFloat(side) / 1024
     ctx.scaleBy(x: scale, y: scale)
     let tile = RoundedRectangle(cornerRadius: 185.4, style: .continuous)
@@ -54,9 +55,11 @@ func icon(side: Int) -> CGImage {
     ctx.setBlendMode(.normal)
     if detailed {
         // Far flakes: x, y, radius, alpha.
-        for (x, y, r, a) in [(236, 760, 13, 0.8), (392, 838, 8, 0.6), (640, 806, 15, 0.7), (806, 668, 9, 0.75),
-                             (196, 640, 9, 0.6), (840, 430, 12, 0.5), (560, 190, 10, 0.7), (260, 214, 8, 0.5),
-                             (700, 600, 7, 0.6), (430, 150, 6, 0.5)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+        for (x, y, r, a) in [
+            (236, 760, 13, 0.8), (392, 838, 8, 0.6), (640, 806, 15, 0.7), (806, 668, 9, 0.75),
+            (196, 640, 9, 0.6), (840, 430, 12, 0.5), (560, 190, 10, 0.7), (260, 214, 8, 0.5),
+            (700, 600, 7, 0.6), (430, 150, 6, 0.5),
+        ] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             glow(ctx, x, y, radius: r, snow, [(0, a), (0.5, a * 0.8), (1, 0)])
         }
         // Near flakes, out of focus.
