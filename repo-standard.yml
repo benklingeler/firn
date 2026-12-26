@@ -1,0 +1,38 @@
+# Which version of the repo standard applies here, and what is different on purpose.
+standard: 1
+host: github
+owner: own
+visibility: public
+ships: artifact # a Mac app that Homebrew builds from the tag
+ui: true
+personal_data: false
+
+commands:
+  setup: scripts/setup.sh
+  dev: ./build.sh install
+  test: scripts/test.sh
+  check: scripts/check.sh
+
+# Only for tools that the audit does not find by itself: item and tool.
+tools: {}
+
+# Items of the group "if relevant": true or false. An item left out is still open.
+relevant:
+  decisions: false # nothing here is hard to reverse, and the limits are explained in the README
+  brand: true
+  skills: false
+  drift-check: true # scripts/check-docs.sh, run by scripts/check.sh
+  upgrade-notes: false # no breaking release so far, Firn converts older config files by itself
+  runtime-version: true # About Firn, and Settings, General
+  toolchain: true # .swift-version, and the Xcode in .github/workflows/ci.yml
+  smoke-test: true # scripts/smoke.sh starts the app and looks for its snow windows
+  ci: true
+  secret-scan: true
+  branch-protection: true # to be set on GitHub by the owner, see the ruleset settings
+  data: false # everything stays on the Mac
+  archive: false
+
+# Item and reason.
+exceptions:
+  env-example: No variables and no secrets. All settings are in the config file of the app
+  provenance: No release files. Homebrew builds from the source archive of the tag, and the formula holds its SHA-256
