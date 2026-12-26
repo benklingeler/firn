@@ -1,18 +1,16 @@
 // Renders the README media without the Screen Recording permission: this process opens Firn's
 // own snow window and captures it over a night scene drawn here (a process may always capture
-// its own windows).
+// its own windows). scripts/media.sh builds it and draws all pictures.
 //
-//   swiftc -swift-version 5 -target arm64-apple-macos14 \
-//     Sources/{Config,Bloom,Snow,Brand,Settings}.swift demo/main.swift -o build/demo
-//   build/demo video docs/media/firn.mp4 [seconds]      needs ffmpeg
-//   build/demo still docs/media/blizzard.png [weather]
-//   build/demo settings docs/media/settings.png
+//   build/demo video <out.mp4> [seconds]      needs ffmpeg
+//   build/demo still <out.png> [weather]
+//   build/demo settings <out.png> [light|dark]
 import AppKit
 import SwiftUI
 
 let args = CommandLine.arguments
 guard args.count >= 3, ["video", "still", "settings"].contains(args[1]) else {
-    print("usage: demo video <out.mp4> [seconds] | still <out.png> [weather] | settings <out.png>")
+    print("usage: demo video <out.mp4> [seconds] | still <out.png> [weather] | settings <out.png> [light|dark]")
     exit(2)
 }
 let (mode, out) = (args[1], URL(fileURLWithPath: args[2]))
@@ -171,12 +169,12 @@ var keep: [Any] = []
 
 if mode == "settings" {
     let model = SettingsModel(config: Config()) { _ in }
-    let content = NSHostingController(rootView: SettingsView(model: model).tint(Color(cgColor: Brand.color(Brand.lamplight))))
+    let content = NSHostingController(rootView: SettingsView(model: model).tint(Color(cgColor: Brand.color(Brand.ember))))
     content.sizingOptions = [.preferredContentSize]
     let window = NSWindow(contentViewController: content)
     window.title = "Firn Settings"
     window.styleMask = [.titled, .closable]
-    window.appearance = NSAppearance(named: .darkAqua)
+    window.appearance = NSAppearance(named: args.count > 3 && args[3] == "light" ? .aqua : .darkAqua)
     window.center()
     keep = [model, window]
     app.activate(ignoringOtherApps: true)
