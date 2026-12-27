@@ -15,7 +15,15 @@ A snow crystal with six arms. Each arm carries its two branches on the right sid
 - Never mirror it: the F would read backwards.
 - Next to the wordmark (`brand/wordmark.svg`) it stands twice as tall.
 
-The app icon is a night-blue tile with two lamps and the crystal. It is drawn in `brand/main.swift`.
+## Icon
+
+The app icon is snow as a halftone on a flat tile of Night. Flakes are small at the top and grow downwards until they pack into firn. One lamp lights the flake it stands on and its six neighbours, so seven Lamplight flakes form a hexagon like the crystal, and its light makes the flakes around them larger. The lamp itself is not drawn: you see it only on the snow, as on the desktop.
+
+- Flat: no gradients, glows, shadow or rim. macOS draws the edge of the tile.
+- The lamp lights exactly seven flakes, at every size, and nothing else carries Lamplight.
+- Small icons get fewer, larger flakes, not a scaled copy: 11 across from 128 px, 7 at 64 px, 5 at 32 px and 4 at 16 px.
+
+`Halftone` in `Sources/Brand.swift` holds the geometry, and `brand/main.swift` draws the icon from it. The picture GitHub shows for a link to the repository, `brand/social.png`, stretches the same halftone across the width of the card under the wordmark and the line "Snow on your desktop, lit by your wallpaper." GitHub takes it only by hand, under Settings, General, Social preview.
 
 ## Colours
 

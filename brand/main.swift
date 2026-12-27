@@ -3,82 +3,90 @@ import AppKit
 import SwiftUI
 
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
-// The halo is a deeper orange than the lamp, its core nearly white.
-let halo: UInt32 = 0xFF9A2E, core: UInt32 = 0xFFE2B0
-let snow = Brand.snow, lamplight = Brand.lamplight
 
-/// A soft disc: `stops` are (distance from the centre 0...1, alpha).
-func glow(_ ctx: CGContext, _ x: CGFloat, _ y: CGFloat, radius: CGFloat, _ hex: UInt32, _ stops: [(CGFloat, CGFloat)]) {
-    let colors = stops.map { Brand.color(hex, alpha: $0.1) } as CFArray
-    let gradient = CGGradient(colorsSpace: space, colors: colors, locations: stops.map(\.0))!
-    let centre = CGPoint(x: x, y: y)
-    ctx.drawRadialGradient(gradient, startCenter: centre, startRadius: 0, endCenter: centre, endRadius: radius, options: [])
+func canvas(_ width: Int, _ height: Int) -> CGContext {
+    CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 }
 
-/// The icon on Apple's 1024 grid: an 824 tile with continuous corners and the template's shadow.
-func icon(side: Int) -> CGImage {
-    let ctx = CGContext(
-        data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    let scale = CGFloat(side) / 1024
-    ctx.scaleBy(x: scale, y: scale)
-    let tile = RoundedRectangle(cornerRadius: 185.4, style: .continuous)
-        .path(in: CGRect(x: 100, y: 100, width: 824, height: 824)).cgPath
+func draw(_ halftone: Halftone, _ ctx: CGContext) {
+    ctx.addPath(halftone.bank)
+    ctx.setFillColor(Brand.color(Brand.snow))
+    ctx.fillPath()
+    for flake in halftone.flakes {
+        let r = flake.radius
+        ctx.setFillColor(Brand.color(flake.lit ? Brand.lamplight : Brand.snow))
+        ctx.fillEllipse(in: CGRect(x: flake.centre.x - r, y: flake.centre.y - r, width: 2 * r, height: 2 * r))
+    }
+}
 
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -10 * scale), blur: 20 * scale, color: CGColor(gray: 0, alpha: 0.3))
+/// The icon on Apple's 1024 grid: an 824 tile with continuous corners, flat, without shadow or rim, because
+/// macOS draws its own.
+func icon(side: Int) -> CGImage {
+    let ctx = canvas(side, side)
+    ctx.scaleBy(x: CGFloat(side) / 1024, y: CGFloat(side) / 1024)
+    let rect = CGRect(x: 100, y: 100, width: 824, height: 824)
+    let tile = RoundedRectangle(cornerRadius: 185.4, style: .continuous).path(in: rect).cgPath
     ctx.addPath(tile)
     ctx.setFillColor(Brand.color(Brand.night))
     ctx.fillPath()
-    ctx.restoreGState()
     ctx.addPath(tile)
     ctx.clip()
-    // A lighter sky and a faint rim keep the tile apart from a dark Dock or desktop.
-    let sky = CGGradient(colorsSpace: space, colors: [Brand.color(0x1A2A5C), Brand.color(Brand.night)] as CFArray, locations: [0, 0.75])!
-    ctx.drawLinearGradient(sky, start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [.drawsAfterEndLocation])
-    ctx.addPath(tile)
-    ctx.setStrokeColor(Brand.color(Brand.snow, alpha: 0.14))
-    ctx.setLineWidth(6)
-    ctx.strokePath()
+    draw(Halftone.tile(rect, pixels: side), ctx)
+    return ctx.makeImage()!
+}
 
-    // Below 128 px the far flakes and the second branch turn to noise, so small sizes drop them.
-    let detailed = side >= 128
-    let lamp = CGPoint(x: 300, y: 292)
-    // Screen keeps the halos light instead of mixing amber and navy to brown.
-    ctx.setBlendMode(.screen)
-    glow(ctx, lamp.x, lamp.y, radius: 400, halo, [(0, 0.75), (0.22, 0.34), (0.55, 0.1), (1, 0)])
-    if detailed {
-        glow(ctx, lamp.x, lamp.y, radius: 46, core, [(0, 1), (0.45, 0.9), (1, 0)])
-        glow(ctx, 760, 236, radius: 150, halo, [(0, 0.5), (0.3, 0.16), (1, 0)])
-        glow(ctx, 760, 236, radius: 17, core, [(0, 1), (0.45, 0.8), (1, 0)])
+/// brand/wordmark.svg in Core Graphics: its viewBox has y pointing down, `origin` is its top left.
+func wordmark(_ ctx: CGContext, origin: CGPoint, height: CGFloat) {
+    ctx.saveGState()
+    ctx.translateBy(x: origin.x, y: origin.y)
+    ctx.scaleBy(x: height / 114, y: -height / 114)
+    ctx.translateBy(x: 2, y: 6)
+    let letters = CGMutablePath()
+    for (from, to) in [
+        ((7, 0), (7, 100)), ((7, 0), (58, 0)), ((7, 48), (46, 48)), ((86, 36), (86, 100)),
+        ((120, 36), (120, 100)), ((184, 36), (184, 100)),
+    ] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] {
+        letters.move(to: CGPoint(x: from.0, y: from.1))
+        letters.addLine(to: CGPoint(x: to.0, y: to.1))
     }
-    ctx.setBlendMode(.normal)
-    if detailed {
-        // Far flakes: x, y, radius, alpha.
-        for (x, y, r, a) in [
-            (236, 760, 13, 0.8), (392, 838, 8, 0.6), (640, 806, 15, 0.7), (806, 668, 9, 0.75),
-            (196, 640, 9, 0.6), (840, 430, 12, 0.5), (560, 190, 10, 0.7), (260, 214, 8, 0.5),
-            (700, 600, 7, 0.6), (430, 150, 6, 0.5),
-        ] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-            glow(ctx, x, y, radius: r, snow, [(0, a), (0.5, a * 0.8), (1, 0)])
-        }
-        // Near flakes, out of focus.
-        glow(ctx, 838, 842, radius: 92, snow, [(0, 0.3), (0.6, 0.22), (1, 0)])
-        glow(ctx, 138, 486, radius: 64, snow, [(0, 0.22), (0.6, 0.16), (1, 0)])
-    }
-
-    // The crystal, coloured by the lamp where it passes it.
-    let radius: CGFloat = detailed ? 262 : 290
-    ctx.translateBy(x: 512, y: 512)
-    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-    ctx.addPath(Mark.path(radius: radius, branches: detailed ? Mark.full : side >= 32 ? Mark.small : []))
-    ctx.setStrokeColor(Brand.color(snow))
-    ctx.setLineWidth(Mark.lineWidth(radius: radius, small: !detailed))
+    letters.move(to: CGPoint(x: 120, y: 62))
+    letters.addCurve(to: CGPoint(x: 151, y: 36), control1: CGPoint(x: 120, y: 46), control2: CGPoint(x: 132, y: 35))
+    letters.move(to: CGPoint(x: 184, y: 64))
+    letters.addCurve(to: CGPoint(x: 213, y: 35), control1: CGPoint(x: 184, y: 46), control2: CGPoint(x: 197, y: 35))
+    letters.addCurve(to: CGPoint(x: 241, y: 64), control1: CGPoint(x: 229, y: 35), control2: CGPoint(x: 241, y: 46))
+    letters.addLine(to: CGPoint(x: 241, y: 100))
+    ctx.addPath(letters)
+    ctx.setStrokeColor(Brand.color(Brand.snow))
+    ctx.setLineWidth(13)
     ctx.setLineCap(.round)
+    ctx.setLineJoin(.round)
     ctx.strokePath()
-    ctx.setBlendMode(.sourceAtop)
-    glow(ctx, lamp.x - 512, lamp.y - 512, radius: 420, lamplight, [(0, 0.95), (0.35, 0.6), (1, 0)])
-    ctx.endTransparencyLayer()
+    ctx.setFillColor(Brand.color(Brand.lamplight))
+    ctx.fillEllipse(in: CGRect(x: 77, y: -4, width: 18, height: 18))
+    ctx.restoreGState()
+}
+
+/// The picture GitHub shows for a link to the repository: 1280 × 640, set by hand under Settings, General.
+func social() -> CGImage {
+    let (width, height) = (1280, 640)
+    let ctx = canvas(width, height)
+    ctx.setFillColor(Brand.color(Brand.night))
+    ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    draw(Halftone(in: CGRect(x: 0, y: 0, width: 1280, height: 250), spacing: 42, lamp: (row: 2, column: 23)), ctx)
+
+    wordmark(ctx, origin: CGPoint(x: 80, y: 572), height: 56)
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    let headline = NSAttributedString(
+        string: "Snow on your desktop,\nlit by your wallpaper.",
+        attributes: [
+            .font: NSFont.systemFont(ofSize: 80, weight: .semibold),
+            .foregroundColor: NSColor(cgColor: Brand.color(Brand.snow))!,
+            .kern: -1,
+        ])
+    headline.draw(at: CGPoint(x: 74, y: 284))
+    NSGraphicsContext.current = nil
     return ctx.makeImage()!
 }
 
@@ -95,6 +103,7 @@ for points in [16, 32, 128, 256, 512] {
 }
 write(icon(side: 1024), "\(brand)/icon.png")
 write(icon(side: 64), "\(brand)/icon-small.png")
+write(social(), "\(brand)/social.png")
 
 // The mark as SVG, in the colour of the text around it.
 func svg(_ branches: [Mark.Branch], small: Bool) -> String {

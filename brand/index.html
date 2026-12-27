@@ -97,7 +97,7 @@
 
 <main>
   <section class="hero">
-    <img src="icon.png" alt="Firn app icon: a snow crystal on a night-blue tile, lit by a lamp">
+    <img src="icon.png" alt="Firn app icon: snow as dots on a night-blue tile, growing into a bank at the bottom, seven of them lit amber by a lamp">
     <div>
       <svg class="wordmark" viewBox="0 0 252 114" role="img" aria-label="Firn" style="fill: var(--lamplight)"><use href="#wordmark"/></svg>
       <p>Snow on your desktop, lit by your wallpaper.</p>
@@ -143,14 +143,21 @@
 
   <section>
     <h2>The app icon</h2>
-    <p>A night-blue tile, two lamps and the crystal, which takes the colour of the lamp where it passes it. That is what the app does to your wallpaper, in one picture.</p>
+    <p>Snow as a halftone on a flat tile of Night. Flakes are small at the top and grow downwards until they pack into firn. A lamp you do not see lights seven of them, a hexagon like the crystal, and makes the flakes around them larger. That is what the app does to your wallpaper, in one picture.</p>
     <div class="sizes tile dusk">
       <figure><img src="icon.png" width="256" height="256" alt=""><figcaption>256</figcaption></figure>
       <figure><img src="icon.png" width="128" height="128" alt=""><figcaption>128</figcaption></figure>
       <figure><img src="icon.png" width="64" height="64" alt=""><figcaption>64</figcaption></figure>
       <figure><img src="icon-small.png" width="32" height="32" alt=""><figcaption>32</figcaption></figure>
     </div>
-    <p class="quiet">The icon is drawn in code (<code>brand/main.swift</code>) on Apple's 1024 grid. Under 128 px it leaves out the far flakes and the second branch.</p>
+    <p class="quiet">The icon is drawn in code (<code>brand/main.swift</code>) on Apple's 1024 grid, flat, without gradients, glows or shadow. Small icons get fewer, larger flakes: 11 across from 128 px, 7 at 64, 5 at 32 and 4 at 16. The lamp lights seven flakes at every size.</p>
+  </section>
+
+  <section>
+    <h2>The social card</h2>
+    <p>The picture GitHub shows for a link to the repository. It stretches the halftone of the icon across the width, under the wordmark and one line.</p>
+    <img src="social.png" width="1280" height="640" style="height: auto; border: 1px solid var(--dusk); border-radius: 16px" alt="The wordmark Firn and the line Snow on your desktop, lit by your wallpaper, above a band of halftone snow with seven amber flakes">
+    <p class="quiet">Drawn by <code>brand/main.swift</code> into <code>brand/social.png</code>. GitHub takes it only by hand, under Settings, General, Social preview.</p>
   </section>
 
   <section>

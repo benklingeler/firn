@@ -21,7 +21,7 @@ A menu bar app for macOS that lets snow fall between the wallpaper and the deskt
 - `Sources/Bloom.swift`: finds the lights of the wallpaper and draws their glow. No AppKit either.
 - `Sources/Snow.swift`: `Snowfield`, one snow window for each screen.
 - `Sources/Settings.swift`: the settings window. `Sources/main.swift`: menu, timers and the config file on disk.
-- `Sources/Brand.swift` and `brand/main.swift` draw crystal and icon. [BRAND.md](BRAND.md) has the rules.
+- `Sources/Brand.swift` and `brand/main.swift` draw crystal, icon and the social card for GitHub. [BRAND.md](BRAND.md) has the rules.
 - `Tests/main.swift` is a list of `assert` calls, `Tests/smoke.swift` looks for the windows of a running Firn.
 - `demo/main.swift` opens the real windows over a drawn scene for the README pictures.
 
@@ -32,7 +32,7 @@ A menu bar app for macOS that lets snow fall between the wallpaper and the deskt
 - Texts and documents use British spelling, such as colour. The words follow [BRAND.md](BRAND.md).
 - A comment with `ponytail:` marks a deliberately simple solution and says when it stops being enough.
 - Commits follow Conventional Commits, because changelog and version come from them.
-- Never edit by hand: released parts of `CHANGELOG.md`, the version in `Info.plist`, `brand/icon.png`, `brand/icon-small.png`, `brand/mark.svg` and `brand/mark-small.svg`.
+- Never edit by hand: released parts of `CHANGELOG.md`, the version in `Info.plist`, `brand/icon.png`, `brand/icon-small.png`, `brand/social.png`, `brand/mark.svg` and `brand/mark-small.svg`.
 
 ## Traps
 

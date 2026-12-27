@@ -169,4 +169,13 @@ assert(placed(.fit) == [0, 65, 1470, 827])
 assert(placed(.stretch) == [0, 0, 1470, 956])
 assert(placed(.center) == [-225, -62, 1920, 1080])
 
+// The icon at every size: the lamp lights its flake and the six around it, and firn fills the bottom only.
+let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
+for pixels in [16, 32, 64, 1024] {
+    let halftone = Halftone.tile(tile, pixels: pixels)
+    assert(halftone.flakes.filter(\.lit).count == 7)
+    assert(halftone.bank.contains(CGPoint(x: 512, y: 110)))
+    assert(!halftone.bank.contains(CGPoint(x: 512, y: 700)))
+}
+
 print("config check ok")
